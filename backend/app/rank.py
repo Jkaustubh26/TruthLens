@@ -14,6 +14,12 @@ def tokens(text):
     return set(parts)-STOP
 def claims(text):
     return [x.strip() for x in re.split(r"(?<=[.!?।])\s+|\n+",text) if x.strip()][:6]
+MULTILEVEL={"co.uk","org.uk","gov.uk","ac.uk","com.au","net.au","co.in","gov.in","ac.in","co.nz","com.br","co.jp"}
+def publisher_domain(domain):
+    parts=domain.split(".")
+    if len(parts)<3:return domain
+    suffix=".".join(parts[-2:])
+    return ".".join(parts[-3:]) if suffix in MULTILEVEL else suffix
 def rank(query,items):
     terms=tokens(query)
     ranked=[]; seen=set()
@@ -25,7 +31,7 @@ def rank(query,items):
         if canonical in seen: continue
         seen.add(canonical)
         overlap=terms & tokens(item["title"]+" "+item["excerpt"])
-        ranked.append({**item,"id":hashlib.sha256(canonical.encode()).hexdigest()[:16],"relevance":round(len(overlap)/max(len(terms),1),3),"domain":domain,"stance":"unassessed"})
+        ranked.append({**item,"id":hashlib.sha256(canonical.encode()).hexdigest()[:16],"relevance":round(len(overlap)/max(len(terms),1),3),"domain":domain,"canonical_url":canonical,"stance":"unassessed"})
     parent=list(range(len(ranked)))
     def root(i):
         while parent[i]!=i:
@@ -38,7 +44,7 @@ def rank(query,items):
         for j,b in enumerate(ranked[:i]):
             at,bt=tokens(a["title"]),tokens(b["title"])
             ae,be=tokens(a["excerpt"]),tokens(b["excerpt"])
-            if a["domain"]==b["domain"] or (at and at==bt) or (len(at)>=5 and len(bt)>=5 and near(at,bt)) or (len(ae)>=10 and len(be)>=10 and near(ae,be)):
+            if publisher_domain(a["domain"])==publisher_domain(b["domain"]) or (at and at==bt) or (len(at)>=5 and len(bt)>=5 and near(at,bt)) or (len(ae)>=10 and len(be)>=10 and near(ae,be)):
                 union(i,j)
     domains={}
     for i,e in enumerate(ranked):
@@ -46,4 +52,6 @@ def rank(query,items):
     for i,e in enumerate(ranked):
         e["dependency_group"]=" / ".join(sorted(domains[root(i)]))
     return sorted(ranked,key=lambda x:x["relevance"],reverse=True)
+
+
 

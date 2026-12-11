@@ -14,3 +14,5 @@
 | No automated Lens | User manually obtains related images and URLs; no API scraping or billing. |
 
 Supplied architecture baseline: HLD/LLD in Challenge Problem Ideas (read 11 Dec). Adopt versioned REST, schemas, explicit state transitions and normalized records additively. Compatibility snapshot kept for existing history; avoid introducing dozens of empty future modules. Official shadcn Button installed, adapted to existing styling. Core P0 first; optional E5/NLI, React Router, Query, Recharts, Alembic, FTS5, CLIP/PySceneDetect deferred pending value.
+
+Normalized schema migration uses an online SQLite backup in ignored .tools/db-backups before adding columns. Legacy snapshots remain preserved, normalized without synthetic past events. Evidence-group representative pointer is logical, nullable rather than enforced circular FK (other ownership keys use foreign keys). Job concurrency one, queue cap eight, media child concurrency one. SSRF import still refuses any redirect/robots unavailable. Canonical /api/v1 routes with old /api compatibility. 

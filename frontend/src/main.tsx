@@ -6,6 +6,7 @@ import { ImageLab } from './ImageLab'
 import { VideoLab } from './VideoLab'
 import { UrlLab } from './UrlLab'
 import './style.css'
+import {API,createText,apiJson} from './services/api'
 
 type Evidence = { id:string; title:string; url:string; excerpt:string; provider:string; date:string|null; kind:string; dependency_group:string; relevance:number }
 type Provider = { provider:string; state:string; count:number; elapsed_ms:number }
@@ -23,7 +24,7 @@ function App() {
   const [error,setError]=useState(''), [busy,setBusy]=useState(false)
   useEffect(()=>{
     if(!id)return
-    const es=new EventSource('/api/investigations/'+id+'/events')
+    const es=new EventSource(API+'/investigations/'+id+'/events')
     es.onmessage=e=>{
       const x=JSON.parse(e.data) as Result
       setR(x)
@@ -35,9 +36,8 @@ function App() {
   async function submit(e:React.FormEvent) {
     e.preventDefault();setBusy(true);setR(null);setError('')
     try{
-      const res=await fetch('/api/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,region,date,source,candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})})
-      if(!res.ok)throw Error()
-      setId((await res.json()).id)
+      const accepted=await createText({input_type:'text',content:text,context:{region,date,source},candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})
+      setId(accepted.investigation_id)
       requestAnimationFrame(()=>document.getElementById('report')?.scrollIntoView({behavior:'smooth',block:'start'}))
     }catch{setError('Could not start investigation. Check the local API.');setBusy(false)}
   }
@@ -45,9 +45,7 @@ function App() {
     setTab(v);setError('')
     if(v==='history'||v==='lab'){
       try{
-        const res=await fetch('/api/investigations')
-        if(!res.ok)throw Error()
-        const rows=await res.json() as Result[]
+        const rows=await apiJson<Result[]>('/investigations')
         setHistory(rows)
       }catch{setError('Could not load local history.')}
     }
@@ -126,5 +124,6 @@ function Report({r,onReview}:{r:Result;onReview:(text:string)=>void}){
   </section>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
 

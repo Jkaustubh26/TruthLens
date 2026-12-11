@@ -3,6 +3,7 @@ import html, re, time, ipaddress
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 import httpx
+from .providers import FunctionProvider
 
 HEADERS = {"User-Agent": "TruthLens/0.1 (local research prototype)", "Accept": "application/json, application/rss+xml, text/xml"}
 def safe_link(value):
@@ -56,14 +57,15 @@ def rss(client, query):
     from .rank import tokens
     return [{"title":x.findtext("title",""),"url":x.findtext("link",""),"excerpt":x.findtext("description",""),"provider":"BBC RSS","date":x.findtext("pubDate"),"kind":"publisher feed"} for x in root.findall(".//item") if len(tokens(query)&tokens(x.findtext("title","")+" "+x.findtext("description","")))>=2][:8]
 
-PROVIDERS = {"Wikimedia":wiki,"GDELT":gdelt,"BBC RSS":rss}
+PROVIDERS = [FunctionProvider("Wikimedia",wiki),FunctionProvider("GDELT",gdelt),FunctionProvider("BBC RSS",rss)]
 def discover(query, progress=lambda *_:None):
     evidence, statuses = [], []
     with httpx.Client(timeout=httpx.Timeout(8,connect=4),follow_redirects=False,trust_env=False,headers=HEADERS) as client:
-        for name, provider in PROVIDERS.items():
+        for provider in PROVIDERS:
+            name=provider.name
             start=time.perf_counter()
             try:
-                found=[x for x in provider(client,query) if safe_link(x["url"]) and x["title"]]
+                found=[x for x in provider.search(client,query) if safe_link(x["url"]) and x["title"]]
                 evidence.extend(found)
                 status={"provider":name,"state":"ok","count":len(found)}
             except (httpx.HTTPError,ValueError,KeyError,TypeError,ElementTree.ParseError) as exc:
@@ -72,6 +74,7 @@ def discover(query, progress=lambda *_:None):
             statuses.append(status)
             progress(name,status)
     return evidence,statuses
+
 
 
 

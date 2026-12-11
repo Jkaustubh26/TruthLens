@@ -33,3 +33,8 @@ def test_model_claim_extraction_rejects_fabrication():
     text="Moon mission landed. The event happened in August."
     assert validate_extraction('{"claims":["Moon mission landed."]}',text)==["Moon mission landed."]
     assert validate_extraction('{"claims":["Moon mission was destroyed."]}',text) is None
+
+def test_publisher_subdomains_grouped():
+    a={"title":"Fixture story A","excerpt":"One","url":"https://a.example.org/1","provider":"fixture","date":None,"kind":"fixture"}
+    b={**a,"title":"Fixture story B","url":"https://news.example.org/2"}
+    assert len({e["dependency_group"] for e in rank("fixture",[a,b])})==1

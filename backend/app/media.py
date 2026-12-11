@@ -3,7 +3,11 @@ from pathlib import Path
 from fastapi import APIRouter,Request,HTTPException
 router=APIRouter()
 @router.post("/api/media/image")
+@router.post("/api/v1/media/image")
 async def image(request:Request):
+    async with request.app.state.media_worker:
+        return await _image(request)
+async def _image(request:Request):
     # Bound bodies before parsing; raw upload is never stored.
     data=bytearray()
     async for chunk in request.stream():
@@ -24,7 +28,11 @@ async def image(request:Request):
 
 
 @router.post("/api/media/video")
+@router.post("/api/v1/media/video")
 async def video(request:Request):
+    async with request.app.state.media_worker:
+        return await _video(request)
+async def _video(request:Request):
     data=bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
@@ -40,3 +48,5 @@ async def video(request:Request):
         proc.kill(); await proc.wait(); raise HTTPException(408,"Video analysis timed out")
     if proc.returncode!=0: raise HTTPException(422,"Invalid or unsupported MP4 video")
     return json.loads(stdout)
+
+
