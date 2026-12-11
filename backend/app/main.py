@@ -11,6 +11,7 @@ from .retrieval import discover
 from .rank import claims, rank
 from .url_import import import_article
 from .assessment import local_assess
+from .media import router as media_router
 
 class Base(DeclarativeBase): pass
 class Investigation(Base):
@@ -88,7 +89,7 @@ def investigate(id,data):
     save(id,data)
 
 @app.get("/api/health")
-def health(): return {"status":"ok","mode":"local","uploads":False,"assessment":"local-optional"}
+def health(): return {"status":"ok","mode":"local","uploads":True,"assessment":"local-optional"}
 @app.post("/api/investigations",status_code=202)
 def create(req:Request,tasks:BackgroundTasks):
     id=uuid4().hex
@@ -118,7 +119,9 @@ async def events(id:str):
 
 
 # Serve the built local UI without requiring a separate development server.
+app.include_router(media_router)
 from fastapi.staticfiles import StaticFiles
 dist=Path(__file__).resolve().parents[2]/"frontend"/"dist"
 if dist.is_dir():
     app.mount("/",StaticFiles(directory=str(dist),html=True),name="frontend")
+

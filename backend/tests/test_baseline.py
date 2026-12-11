@@ -17,3 +17,12 @@ def test_unicode():
 def test_rank():
     assert rank("test",[])==[]
 
+
+def test_dependency_transitive_and_tracking():
+    a={"title":"Moon mission landing confirmed today by engineers","excerpt":"Fixture","url":"https://one.example/a","provider":"fixture","date":None,"kind":"fixture"}
+    b={**a,"url":"https://two.example/a"}
+    c={**a,"title":"Different article but same publisher","url":"https://two.example/b"}
+    duplicate={**a,"url":"https://one.example/a?utm_source=test"}
+    results=rank("moon mission",[a,b,c,duplicate])
+    assert len(results)==3
+    assert len({x["dependency_group"] for x in results})==1
