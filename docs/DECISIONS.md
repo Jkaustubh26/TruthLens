@@ -1,0 +1,14 @@
+# Architecture decisions
+| Decision | Rationale/status |
+|---|---|
+| Preserve previous folder and commit its guide on main | No existing app files; non-destructive restart branch. |
+| Vite React/FastAPI loopback | Modern UI, one-process runnable release, avoid public exposure until audit. |
+| SQLite SQLAlchemy | Local investigation history, no network DB. |
+| SSE vs websocket | Server-to-client progress is enough; snapshots persist via SQLite. |
+| Fixed discovery providers + 2 manually selected HTTPS URLs | Bounded requests; no unrestricted scraping. Wikimedia is secondary evidence; GDELT unavailable in this environment, keep graceful fallback. |
+| Literal-span extraction/grounded model outputs | Prevent fabricated claim text or citations. Model labels remain provisional; citation presence != entailment. |
+| Dependency groups | URL normalization + publisher/near-duplicate clustering; conservative heuristic, not proof of independent reporting. |
+| Image/video child worker | Limit bytes, formats, work, timeout; no permanent raw uploads, no network. Not OS sandbox. |
+| CPU int8 tiny whisper | Actual functional transcript; low VRAM contention with Ollama. |
+| Optional embeddings / NLI | Defer until lexical and Qwen probes establish baseline. |
+| No automated Lens | User manually obtains related images and URLs; no API scraping or billing. |

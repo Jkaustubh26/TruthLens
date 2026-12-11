@@ -27,3 +27,9 @@ def test_dependency_transitive_and_tracking():
     assert len(results)==3
     assert len({x["dependency_group"] for x in results})==1
 
+
+def test_model_claim_extraction_rejects_fabrication():
+    from app.claim_extractor import validate_extraction
+    text="Moon mission landed. The event happened in August."
+    assert validate_extraction('{"claims":["Moon mission landed."]}',text)==["Moon mission landed."]
+    assert validate_extraction('{"claims":["Moon mission was destroyed."]}',text) is None

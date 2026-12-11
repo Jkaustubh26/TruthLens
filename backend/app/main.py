@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, String, Text, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 from .retrieval import discover
-from .rank import claims, rank
+from .rank import rank
+from .claim_extractor import extract
 from .url_import import import_article
 from .assessment import local_assess
 from .media import router as media_router
@@ -60,7 +61,8 @@ def get(id):
 
 def investigate(id,data):
     try:
-        data["claims"]=claims(data["input"]["text"])
+        data["stage"]="extracting"; save(id,data)
+        data["claims"],data["extractor"]=extract(data["input"]["text"])
         data["stage"]="retrieving"; save(id,data)
         query=" ".join(data["claims"][:1]+[data["input"]["region"]]).strip()[:220]
         data["query"]=query
@@ -81,12 +83,12 @@ def investigate(id,data):
         data["evidence"]=rank(query,items)
         data["stage"]="assessing"; save(id,data)
         data["assessment"]="Insufficient assessed evidence"
-        data["explanation"]="These are retrieved leads, not verified support or contradiction. No grounded stance assessment has run."
-        model_result=local_assess(data["input"]["text"],data["evidence"],{k:data["input"][k] for k in ("region","date","source")})
+        data["explanation"]="These are retrieved leads, not verified support or contradiction. No grounded stance assessment was accepted for the first claim."
+        model_result=local_assess(data["claims"][0] if data["claims"] else data["input"]["text"],data["evidence"],{k:data["input"][k] for k in ("region","date","source")})
         if model_result:
             assessment,model=model_result
             data["assessment"]="Provisional: "+assessment.verdict.capitalize()
-            data["explanation"]="Local model assessment; literal citation validation passed. Human review of relevance and stance is still required."
+            data["explanation"]="Provisional local assessment of the first claim; literal citation validation passed. Human review of relevance and stance is still required."
             data["citations"]=[c.model_dump() for c in assessment.citations]
             data["model"]=model
             data["context_findings"]=[c.model_dump() for c in assessment.context_findings]
@@ -125,7 +127,7 @@ async def events(id:str):
     get(id)
     async def stream():
         previous=None
-        for _ in range(360):
+        for _ in range(600):
             data=get(id); serialized=json.dumps(data,ensure_ascii=False)
             if serialized!=previous:
                 yield "data: "+serialized+"\n\n"; previous=serialized
@@ -142,6 +144,8 @@ from fastapi.staticfiles import StaticFiles
 dist=Path(__file__).resolve().parents[2]/"frontend"/"dist"
 if dist.is_dir():
     app.mount("/",StaticFiles(directory=str(dist),html=True),name="frontend")
+
+
 
 
 
