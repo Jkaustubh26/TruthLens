@@ -1,0 +1,3 @@
+# Contest (verified 11 Dec 2026)
+Official https://www.geeksforgeeks.org/build-with-codex-access-code: solo project across eight lifecycle stages (Understand to Automate); public GitHub repo with commits/AGENTS.md, Codex evidence pack identifying stages/models, live URL or runnable release. Judging weights: lifecycle 30; Codex fit 25; model/reasoning discipline 20; engineering 15; originality 10. Deadline one month from workshop, not universally Dec 17. Keep user deadline; confirm workshop date and eligibility. https://www.geeksforgeeks.org/build-with-codex states invite-only and at least one year full-time experience. No billing or submission actions performed.
+
