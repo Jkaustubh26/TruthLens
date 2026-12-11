@@ -10,3 +10,7 @@ py -3.11 -m venv .venv
 Second terminal: cd frontend; npm ci; npm run dev. Open http://localhost:5173.
 Search queries leave device; avoid private details. No cloud AI or paid API. Tests: .venv\Scripts\python.exe -m pytest backend/tests -q.
 
+
+## Single-process local run
+With dependencies installed, use `cd frontend; npm run build; cd ..` and run `.\run.ps1`. Open http://127.0.0.1:8000. Existing workspace has a project-local Python 3.11.18 installed, so setup is already complete there. For a fresh uv environment, install dependencies using `uv pip install --python .venv\Scripts\python.exe -r backend\requirements.txt` (the uv-created venv may not contain pip).
+Optional candidate URLs: up to two user-selected HTTPS pages, public DNS addresses pinned, robots policy and content type checked, no redirects. Only one article extracted in the measured smoke test; no local model verdict was issued. Ollama implementation is optional and requires separately installed runtime/model.
