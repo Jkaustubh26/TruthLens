@@ -18,3 +18,6 @@ Optional candidate URLs: up to two user-selected HTTPS pages, public DNS address
 ## Media and local models (Day 0 incremental work)
 Image: JPEG/PNG/WebP, <=4 MiB each, 12 megapixels cap; decoded in a timed child process, no persistent raw media. Optional second file for pHash/SIFT/RANSAC; English Tesseract if installed. Manually review OCR and paste candidate article URLs.
 Video: MP4 <=16 MiB, first 15 seconds; up to three sampled thumbnail frames, local FFmpeg, and optional faster-whisper tiny CPU/int8. Speech model downloaded from https://huggingface.co/Systran/faster-whisper-tiny and placed in ignored .tools/whisper-tiny. run.ps1 autodetects this directory; no inference network calls. Generated speech fixture validated actual local inference. This is not a real-world accuracy benchmark.
+
+## Model setup
+Ollama installed separately via official package. Models are free local downloads: qwen3:4b (primary) and qwen3:1.7b (fallback); see https://ollama.com/library/qwen3. If not present, start Ollama and run `ollama pull qwen3:4b` and optionally `ollama pull qwen3:1.7b`. The API never invokes cloud models or downloads weights automatically.

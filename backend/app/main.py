@@ -34,11 +34,17 @@ async def lifespan(app):
 app=FastAPI(title="TruthLens",lifespan=lifespan)
 @app.middleware("http")
 async def restrict_local(request:HttpRequest,call_next):
-    if request.headers.get("host") not in {"127.0.0.1:8000","localhost:8000","127.0.0.1:5173","localhost:5173","testserver"}:
+    if request.headers.get("host") not in {"127.0.0.1:8000","localhost:8000","127.0.0.1:5173","localhost:5173"}:
         return JSONResponse({"detail":"Local interface only"},status_code=403)
     origin=request.headers.get("origin")
     if origin and origin not in {"http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000","http://127.0.0.1:8000"}:
         return JSONResponse({"detail":"Untrusted origin"},status_code=403)
+    if request.method=="POST" and request.url.path in {"/api/investigations","/api/import"}:
+        payload=bytearray()
+        async for chunk in request.stream():
+            payload.extend(chunk)
+            if len(payload)>16_384: return JSONResponse({"detail":"Request body too large"},status_code=413)
+        request._body=bytes(payload)
     return await call_next(request)
 def save(id,data):
     with Session(engine) as s:
@@ -76,17 +82,29 @@ def investigate(id,data):
         data["stage"]="assessing"; save(id,data)
         data["assessment"]="Insufficient assessed evidence"
         data["explanation"]="These are retrieved leads, not verified support or contradiction. No grounded stance assessment has run."
-        model_result=local_assess(data["input"]["text"],data["evidence"])
+        model_result=local_assess(data["input"]["text"],data["evidence"],{k:data["input"][k] for k in ("region","date","source")})
         if model_result:
             assessment,model=model_result
-            data["assessment"]=assessment.verdict.capitalize()
+            data["assessment"]="Provisional: "+assessment.verdict.capitalize()
             data["explanation"]="Local model assessment; literal citation validation passed. Human review of relevance and stance is still required."
             data["citations"]=[c.model_dump() for c in assessment.citations]
             data["model"]=model
+            data["context_findings"]=[c.model_dump() for c in assessment.context_findings]
         data["stage"]="complete"
     except Exception:
         data["stage"]="failed"; data["explanation"]="Investigation failed; no truth verdict was issued."
     save(id,data)
+
+class ImportRequest(BaseModel):
+    url:str=Field(min_length=10,max_length=2048)
+
+@app.post("/api/import")
+def import_url(request:ImportRequest):
+    try:
+        article=import_article(request.url)
+        return {"url":request.url,"article":article,"note":"Review extracted text and select a factual claim before searching."}
+    except Exception:
+        raise HTTPException(422,"Could not retrieve article under public URL, robots and content restrictions")
 
 @app.get("/api/health")
 def health(): return {"status":"ok","mode":"local","uploads":True,"assessment":"local-optional"}
@@ -124,4 +142,7 @@ from fastapi.staticfiles import StaticFiles
 dist=Path(__file__).resolve().parents[2]/"frontend"/"dist"
 if dist.is_dir():
     app.mount("/",StaticFiles(directory=str(dist),html=True),name="frontend")
+
+
+
 

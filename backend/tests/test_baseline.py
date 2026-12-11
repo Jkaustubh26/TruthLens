@@ -26,3 +26,4 @@ def test_dependency_transitive_and_tracking():
     results=rank("moon mission",[a,b,c,duplicate])
     assert len(results)==3
     assert len({x["dependency_group"] for x in results})==1
+

@@ -25,8 +25,9 @@ def test_invalid_image():
 def test_api_image():
     from fastapi.testclient import TestClient
     from app.main import app
-    with TestClient(app) as client:
+    with TestClient(app,base_url="http://127.0.0.1:8000") as client:
         result=client.post("/api/media/image",json={"image":fixture_image(),"candidate":fixture_image()})
         assert result.status_code==200,result.text
         assert result.json()["comparison"]["phash_distance_63_bits"]==0
         assert client.post("/api/media/image",json={"image":"bad"}).status_code==422
+

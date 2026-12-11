@@ -1,24 +1,129 @@
-import React,{useEffect,useState} from 'react'
-import {createRoot} from 'react-dom/client'
-import {Search,ShieldCheck,History,FlaskConical,ArrowUpRight,Globe,Layers,LoaderCircle,AlertTriangle} from 'lucide-react'
-import {Button} from './ui/button'
+import React, { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Search, ShieldCheck, History, FlaskConical, ArrowUpRight, Globe, Layers, LoaderCircle, AlertTriangle, MessageSquareText, Image, Video, Link2, CheckCircle2 } from 'lucide-react'
+import { Button } from './ui/button'
+import { ImageLab } from './ImageLab'
+import { VideoLab } from './VideoLab'
+import { UrlLab } from './UrlLab'
 import './style.css'
-import {ImageLab} from './ImageLab'
-import {VideoLab} from './VideoLab'
-type Evidence={id:string;title:string;url:string;excerpt:string;provider:string;date:string|null;kind:string;dependency_group:string;relevance:number}
-type Provider={provider:string;state:string;count:number;elapsed_ms:number}
-type Result={id:string;input:{text:string};stage:string;claims:string[];providers:Provider[];evidence:Evidence[];assessment:string;explanation:string;citations?:{evidence_id:string;quote:string}[];model?:string}
-function App(){
- const [text,setText]=useState(''),[region,setRegion]=useState(''),[date,setDate]=useState(''),[source,setSource]=useState(''),[urls,setUrls]=useState(''),[r,setR]=useState<Result|null>(null),[id,setId]=useState(''),[tab,setTab]=useState('investigate'),[history,setHistory]=useState<Result[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false)
- useEffect(()=>{if(!id)return;const es=new EventSource('/api/investigations/'+id+'/events');es.onmessage=e=>{const x=JSON.parse(e.data) as Result;setR(x);if(['complete','failed'].includes(x.stage)){es.close();setBusy(false)}};es.onerror=()=>{es.close();setBusy(false);setError('Progress connection interrupted. Open History to recover the saved result.')};return()=>es.close()},[id])
- async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setR(null);setError('');try{const res=await fetch('/api/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,region,date,source,candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})});if(!res.ok)throw Error();setId((await res.json()).id)}catch{setError('Could not start investigation. Check the local API.');setBusy(false)}}
- async function navigate(v:string){setTab(v);if(v==='history'){try{const res=await fetch('/api/investigations');if(!res.ok)throw Error();setHistory(await res.json())}catch{setError('Could not load history.')}}}
- return <div className="shell"><aside><div className="brand"><div className="mark"><ShieldCheck size={24}/></div><div>TruthLens<small>Evidence intelligence</small></div></div><div className="navlabel">WORKSPACE</div>{[['investigate','Investigate',Search],['history','History',History],['lab','Research Lab',FlaskConical]].map(([v,label,Icon])=>{const I=Icon as typeof Search;return <button key={String(v)} onClick={()=>navigate(String(v))} className={'nav '+(tab===v?'active':'')}><I size={18}/>{String(label)}</button>})}<div className="sidebottom"><span className="dot"/> Local-first · no paid APIs<br/><small>Baseline 0.1 • Day 0</small></div></aside><main><header><span>WORKSPACE / {tab.toUpperCase()}</span><span className="badge"><span className="dot"/> Local mode</span></header>{error&&<p role="alert" className="notice">{error}</p>}{tab==='investigate'?<><div className="hero"><span className="eyebrow"><Globe size={15}/> OPEN-SOURCE INVESTIGATION</span><h1>See the evidence.<br/><em>Question the claim.</em></h1><p>Investigate public claims with transparent source discovery, independent evidence leads and clear uncertainty.</p></div><form className="panel" onSubmit={submit}><h2>New investigation</h2><p className="sub">Start with a factual claim. Additional context helps narrow discovery.</p><div className="mode"><span className="selected">Text</span><span>Image · local lab below</span><span>Video · local lab below</span><span>URL · candidate import</span></div><label>Claim or message<textarea required minLength={3} maxLength={1500} value={text} onChange={e=>setText(e.target.value)} placeholder="e.g. Chandrayaan-3 landed on the Moon in August 2023." /></label><div className="fields"><label>Region<input value={region} onChange={e=>setRegion(e.target.value)} placeholder="India" maxLength={100}/></label><label>Claim date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Original source<input value={source} onChange={e=>setSource(e.target.value)} placeholder="Optional context" maxLength={200}/></label></div><label>Candidate article URLs (optional; up to 2 HTTPS URLs, one per line)<textarea value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs" /></label><div className="action"><small>Search submits public claim terms to free providers.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div></form><ImageLab useText={(value)=>{setText(value);window.scrollTo({top:0,behavior:"smooth"})}}/><VideoLab useText={(value)=>{setText(value);window.scrollTo({top:0,behavior:"smooth"})}}/>{r&&<Report r={r}/>}</>:tab==='history'?<><h1>Investigation history</h1><p className="sub">Saved locally in SQLite.</p>{history.length===0&&<p className="panel">No saved investigations.</p>}{history.map(x=><button className="history panel" key={x.id} onClick={()=>{setR(x);setTab('investigate')}}><span>{x.input.text}</span><span>{x.stage} · {x.evidence.length} leads <ArrowUpRight size={16}/></span></button>)}</>:<><h1>Research Lab</h1><p className="sub">Measured provider performance from your latest investigation. No fabricated benchmark results.</p>{r?<Report r={r}/>:<div className="panel">Run an investigation to collect real provider timings.</div>}</>}<footer>TruthLens surfaces evidence; it does not guarantee factual correctness.</footer></main></div>
+
+type Evidence = { id:string; title:string; url:string; excerpt:string; provider:string; date:string|null; kind:string; dependency_group:string; relevance:number }
+type Provider = { provider:string; state:string; count:number; elapsed_ms:number }
+type Citation = { evidence_id:string; quote:string }
+type Input = { text:string; region:string; date:string; source:string; candidate_urls?:string[] }
+type Result = { id:string; input:Input; stage:string; claims:string[]; providers:Provider[]; evidence:Evidence[]; assessment:string; explanation:string; citations?:Citation[]; model?:string; context_findings?: (Citation & { dimension:string; observation:string })[] }
+type Mode = 'text'|'image'|'video'|'url'
+const modes = [{id:'text',label:'Text',icon:MessageSquareText},{id:'image',label:'Image',icon:Image},{id:'video',label:'Video',icon:Video},{id:'url',label:'Article URL',icon:Link2}] as const
+const navigation = [{id:'investigate',label:'Investigate',icon:Search},{id:'history',label:'History',icon:History},{id:'lab',label:'Research Lab',icon:FlaskConical}]
+
+function App() {
+  const [mode,setMode]=useState<Mode>('text')
+  const [text,setText]=useState(''), [region,setRegion]=useState(''), [date,setDate]=useState(''), [source,setSource]=useState(''), [urls,setUrls]=useState('')
+  const [r,setR]=useState<Result|null>(null), [id,setId]=useState(''), [tab,setTab]=useState('investigate'), [history,setHistory]=useState<Result[]>([])
+  const [error,setError]=useState(''), [busy,setBusy]=useState(false)
+  useEffect(()=>{
+    if(!id)return
+    const es=new EventSource('/api/investigations/'+id+'/events')
+    es.onmessage=e=>{
+      const x=JSON.parse(e.data) as Result
+      setR(x)
+      if(['complete','failed'].includes(x.stage)){es.close();setBusy(false)}
+    }
+    es.onerror=()=>{es.close();setBusy(false);setError('Progress connection interrupted. Open History to recover the saved result.')}
+    return()=>es.close()
+  },[id])
+  async function submit(e:React.FormEvent) {
+    e.preventDefault();setBusy(true);setR(null);setError('')
+    try{
+      const res=await fetch('/api/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,region,date,source,candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})})
+      if(!res.ok)throw Error()
+      setId((await res.json()).id)
+      requestAnimationFrame(()=>document.getElementById('report')?.scrollIntoView({behavior:'smooth',block:'start'}))
+    }catch{setError('Could not start investigation. Check the local API.');setBusy(false)}
+  }
+  async function navigate(v:string){
+    setTab(v);setError('')
+    if(v==='history'||v==='lab'){
+      try{
+        const res=await fetch('/api/investigations')
+        if(!res.ok)throw Error()
+        const rows=await res.json() as Result[]
+        setHistory(rows)
+      }catch{setError('Could not load local history.')}
+    }
+  }
+  function review(value:string,url?:string){setText(value);if(url)setSource(url.slice(0,200));setMode('text');window.scrollTo({top:0,behavior:'smooth'})}
+  function openHistory(x:Result){setId('');setBusy(false);setR(x);setText(x.input.text);setRegion(x.input.region);setDate(x.input.date);setSource(x.input.source);setUrls(x.input.candidate_urls?.join('\n')||'');setMode('text');setTab('investigate')}
+
+  return <div className="shell">
+    <aside>
+      <div className="brand"><div className="mark"><ShieldCheck size={24}/></div><div>TruthLens<small>Evidence intelligence</small></div></div>
+      <div className="navlabel">WORKSPACE</div>
+      {navigation.map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} aria-current={tab===id?'page':undefined} className={'nav '+(tab===id?'active':'')}><Icon size={18}/>{label}</button>)}
+      <div className="sidebottom"><span className="dot"/>Local-first · no paid APIs<br/><small>Baseline 0.1 • Day 0</small></div>
+    </aside>
+    <main>
+      <header><span>WORKSPACE / {tab.toUpperCase()}</span><span className="badge"><span className="dot"/> Local mode</span></header>
+      {error&&<p role="alert" className="notice">{error}</p>}
+      {tab==='investigate'?<>
+        <div className="hero"><span className="eyebrow"><Globe size={15}/> OPEN-SOURCE INVESTIGATION</span><h1>See the evidence.<br/><em>Question the claim.</em></h1><p>Investigate public claims through transparent source discovery, evidence comparison and clear uncertainty.</p></div>
+        <div className="mode" aria-label="Input type">
+          {modes.map(({id,label,icon:Icon})=><button key={id} aria-pressed={mode===id} className={mode===id?'selected':''} onClick={()=>setMode(id)}><Icon size={18}/>{label}</button>)}
+        </div>
+        {mode==='text'?<form className="panel" onSubmit={submit}>
+          <h2>New investigation</h2><p className="sub">Start with a factual claim. Additional context helps narrow discovery.</p>
+          <label>Claim or message<textarea required minLength={3} maxLength={1500} value={text} onChange={e=>setText(e.target.value)} placeholder="e.g. Chandrayaan-3 landed on the Moon in August 2023." /></label>
+          <div className="fields">
+            <label>Region<input value={region} onChange={e=>setRegion(e.target.value)} placeholder="India" maxLength={100}/></label>
+            <label>Claim date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+            <label>Original source<input value={source} onChange={e=>setSource(e.target.value)} placeholder="Optional context" maxLength={200}/></label>
+          </div>
+          <label>Candidate article URLs (optional · up to 2 HTTPS URLs)<textarea rows={2} value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs, one per line"/></label>
+          <div className="action"><small>Search submits public claim terms to free providers. Avoid private details.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div>
+        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={review}/>:<VideoLab useText={review}/>}
+        {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
+      </>:tab==='history'?<>
+        <div className="hero"><span className="eyebrow"><History size={15}/> LOCAL ARCHIVE</span><h1>Investigation history</h1><p>Saved on this device in SQLite.</p></div>
+        {history.length===0&&<p className="panel">No saved investigations.</p>}
+        {history.map(x=><button className="history panel" key={x.id} onClick={()=>openHistory(x)}><span>{x.input.text}</span><span>{x.stage} · {x.evidence.length} leads <ArrowUpRight size={16}/></span></button>)}
+      </>:<>
+        <div className="hero"><span className="eyebrow"><FlaskConical size={15}/> EXPERIMENTS & MEASUREMENT</span><h1>Research Lab</h1><p>Observed retrieval timings and evidence volumes from actual saved investigations.</p></div>
+        {history.length?<section className="panel"><h2>Latest investigation metrics</h2><p className="sub">{history[0].input.text}</p><ProviderChart providers={history[0].providers}/><p className="sub">No accuracy estimate is inferred from these timings.</p></section>:<div className="panel">Run an investigation to collect real provider timings.</div>}
+      </>}
+      <footer>TruthLens surfaces evidence; it does not guarantee factual correctness.</footer>
+    </main>
+  </div>
 }
-function Report({r}:{r:Result}){return <section className="report"><div className="panel"><div className="row"><h2>Investigation report</h2><span className="badge">{r.stage}</span></div><div className="notice"><AlertTriangle size={19}/><div><strong>{r.assessment}</strong><p>{r.explanation||'Waiting for retrieval and ranking.'}</p></div></div>{r.citations?.map((c,i)=><blockquote key={i} className="claim">“{c.quote}” <a href={r.evidence.find(x=>x.id===c.evidence_id)?.url} target="_blank" rel="noopener noreferrer">Source</a></blockquote>)}<h3>Extracted claims</h3>{r.claims.map(c=><p key={c} className="claim">{c}</p>)}<h3>Provider activity</h3><div className="providers">{r.providers.map(p=><div key={p.provider+p.elapsed_ms}><strong>{p.provider}</strong><span>{p.state} · {p.count} leads · {p.elapsed_ms} ms</span></div>)}</div></div><div className="row"><h2>Evidence leads</h2><span className="badge">{r.evidence.length} unique</span></div>{r.evidence.length===0&&<p className="panel">No leads returned yet. Provider failure or an empty search is not evidence against a claim.</p>}{r.evidence.map(e=><article className="panel evidence" key={e.id}><div className="row"><span className="badge">{e.provider} · {e.kind}</span><span>Relevance {Math.round(e.relevance*100)}%</span></div><a href={e.url} target="_blank" rel="noopener noreferrer">{e.title}<ArrowUpRight size={16}/></a><p>{e.excerpt||'Headline only — article content not retrieved.'}</p><small><Layers size={14}/> Dependency group: {e.dependency_group} {e.date&&'· '+e.date}</small></article>)}</section>}
+
+function ProviderChart({providers}:{providers:Provider[]}){
+  const max=Math.max(1,...providers.map(p=>p.elapsed_ms))
+  return <div className="providerchart">{providers.map((p,i)=><div key={i}><div className="row"><strong>{p.provider}</strong><span>{p.state} · {p.elapsed_ms} ms · {p.count} leads</span></div><div className="bartrack"><div className={'bar '+(p.state==='ok'?'success':'failure')} style={{width:Math.max(2,p.elapsed_ms/max*100)+'%'}}/></div></div>)}</div>
+}
+function Report({r}:{r:Result}){
+  const steps=['queued','retrieving','assessing','complete']
+  const index=steps.indexOf(r.stage)
+  const groups=new Set(r.evidence.map(e=>e.dependency_group)).size
+  const citation=(c:Citation)=><a className="source-link" href={r.evidence.find(x=>x.id===c.evidence_id)?.url} target="_blank" rel="noopener noreferrer">Source <ArrowUpRight size={12}/></a>
+  return <section className="report">
+    <div className="panel">
+      <div className="row"><h2>Investigation report</h2><span className="badge">{r.stage}</span></div>
+      <div className="steps">{steps.map((stage,i)=><div key={stage} className={i<=index?'done':''}>{i<index||r.stage==='complete'?<CheckCircle2 size={16}/>:<span className="stepnumber">{i+1}</span>}{stage}</div>)}</div>
+      <div className="notice"><AlertTriangle size={19}/><div><strong>{r.assessment}</strong><p>{r.explanation||'Waiting for retrieval and ranking.'}</p>{r.model&&<small>Local model: {r.model}</small>}</div></div>
+      {r.citations?.map((c,i)=><blockquote key={i} className="claim">“{c.quote}” {citation(c)}</blockquote>)}
+      {r.context_findings&&r.context_findings.length>0&&<><h3>Provisional context findings</h3>{r.context_findings.map((c,i)=><div className="claim" key={i}><strong>{c.dimension.replaceAll('_',' ')}</strong><p>{c.observation}</p><blockquote>“{c.quote}” {citation(c)}</blockquote></div>)}</>}
+      <h3>Extracted claims</h3>{r.claims.map((c,i)=><p key={i} className="claim">{c}</p>)}
+      <h3>Provider activity</h3><ProviderChart providers={r.providers}/>
+    </div>
+    <div className="row"><h2>Evidence leads</h2><span className="badge">{r.evidence.length} unique · {groups} dependency groups</span></div>
+    {r.evidence.length===0&&<p className="panel">No leads returned yet. Provider failure or an empty search is not evidence against a claim.</p>}
+    {r.evidence.map(e=><article className="panel evidence" key={e.id}>
+      <div className="row"><span className="badge">{e.provider} · {e.kind}</span><span className="sub">Relevance {Math.round(e.relevance*100)}%</span></div>
+      <a href={e.url} target="_blank" rel="noopener noreferrer">{e.title}<ArrowUpRight size={16}/></a>
+      <p>{e.excerpt?e.excerpt.slice(0,360)+(e.excerpt.length>360?'…':''):'Headline only — article content not retrieved.'}</p>
+      {e.excerpt.length>360&&<details><summary>Show retrieved article text</summary><p className="article-text">{e.excerpt}</p></details>}
+      <small><Layers size={14}/> Dependency group: {e.dependency_group} {e.date&&'· '+e.date}</small>
+    </article>)}
+  </section>
+}
 createRoot(document.getElementById('root')!).render(<App/>)
-
-
-
-
 

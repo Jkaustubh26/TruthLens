@@ -20,6 +20,16 @@ def test_grounding():
     assert validate_assessment(json.dumps(raw),evidence) is None
 
 def test_origin_blocked():
-    with TestClient(app) as c:
+    with TestClient(app,base_url="http://127.0.0.1:8000") as c:
         assert c.get("/api/health",headers={"Origin":"https://evil.example"}).status_code==403
         assert c.get("/api/health").status_code==200
+
+
+def test_big_request_and_untrusted_host():
+    with TestClient(app,base_url="http://127.0.0.1:8000") as c:
+        assert c.post("/api/investigations",content=b"x"*20000).status_code==413
+        assert c.get("/api/health",headers={"Host":"evil.example"}).status_code==403
+
+def test_url_import_private_blocked():
+    with TestClient(app,base_url="http://127.0.0.1:8000") as c:
+        assert c.post("/api/import",json={"url":"https://127.0.0.1/private"}).status_code==422

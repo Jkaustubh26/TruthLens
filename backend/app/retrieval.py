@@ -1,5 +1,5 @@
 """Bounded discovery: fixed public endpoints, no arbitrary user URL fetch."""
-import html, re, time
+import html, re, time, ipaddress
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 import httpx
@@ -8,7 +8,10 @@ HEADERS = {"User-Agent": "TruthLens/0.1 (local research prototype)", "Accept": "
 def safe_link(value):
     try:
         u = urlsplit(value)
-        return u.scheme == "https" and bool(u.hostname) and not u.username and not u.password and u.port in (None, 443)
+        host=u.hostname or ""
+        if u.scheme!="https" or not re.fullmatch(r"[A-Za-z0-9.-]+",host) or "." not in host or u.username or u.password or u.port not in (None,443): return False
+        try: return ipaddress.ip_address(host).is_global
+        except ValueError: return not host.endswith((".localhost",".local",".internal"))
     except (ValueError, TypeError):
         return False
 
@@ -25,7 +28,20 @@ def read(client, url, params=None):
 def wiki(client, query):
     import json
     data = json.loads(read(client, "https://en.wikipedia.org/w/api.php", {"action":"query","list":"search","srsearch":query,"srlimit":8,"format":"json","utf8":1}))
-    return [{"title":x["title"],"url":f'https://en.wikipedia.org/?curid={int(x["pageid"])}',"excerpt":html.unescape(re.sub(r"<[^>]*>", "", x.get("snippet",""))),"provider":"Wikimedia","date":None,"kind":"search snippet"} for x in data["query"]["search"]]
+    items=[{"title":x["title"],"url":f'https://en.wikipedia.org/?curid={int(x["pageid"])}',"excerpt":html.unescape(re.sub(r"<[^>]*>", "", x.get("snippet",""))),"provider":"Wikimedia","date":None,"kind":"search snippet"} for x in data["query"]["search"]]
+    ids=[str(x["pageid"]) for x in data["query"]["search"][:2]]
+    if ids:
+        try:
+            pages=json.loads(read(client,"https://en.wikipedia.org/w/api.php",{"action":"query","prop":"extracts|info","pageids":"|".join(ids),"exintro":1,"explaintext":1,"exlimit":2,"inprop":"url","format":"json"}))["query"]["pages"]
+            for page_id,p in pages.items():
+                if p.get("extract"):
+                    url=p.get("fullurl",f"https://en.wikipedia.org/?curid={page_id}")
+                    # Replace the snippet with the actual extract, a secondary-source article body.
+                    for item in items:
+                        if item["url"].endswith("curid="+page_id):
+                            item.update({"url":url,"excerpt":p["extract"][:3500],"kind":"article body"})
+        except (httpx.HTTPError,KeyError,ValueError): pass
+    return items
 
 def gdelt(client, query):
     import json
@@ -56,4 +72,6 @@ def discover(query, progress=lambda *_:None):
             statuses.append(status)
             progress(name,status)
     return evidence,statuses
+
+
 
