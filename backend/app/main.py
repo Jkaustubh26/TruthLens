@@ -90,6 +90,7 @@ def investigate(id,data):
             data["assessment"]="Provisional: "+assessment.verdict.capitalize()
             data["explanation"]="Provisional local assessment of the first claim; literal citation validation passed. Human review of relevance and stance is still required."
             data["citations"]=[c.model_dump() for c in assessment.citations]
+            if assessment.guard_note: data["explanation"] += " "+assessment.guard_note
             data["model"]=model
             data["context_findings"]=[c.model_dump() for c in assessment.context_findings]
         data["stage"]="complete"
@@ -144,6 +145,7 @@ from fastapi.staticfiles import StaticFiles
 dist=Path(__file__).resolve().parents[2]/"frontend"/"dist"
 if dist.is_dir():
     app.mount("/",StaticFiles(directory=str(dist),html=True),name="frontend")
+
 
 
 

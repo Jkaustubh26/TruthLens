@@ -43,3 +43,21 @@ def test_resolve_span_ids():
     assert accepted and all(c.quote in next(x["excerpt"] for x in evidence if x["id"]==c.evidence_id) for c in accepted.citations)
     raw["citation_span_ids"]=["S1","S99"]
     assert resolve_model(json.dumps(raw),evidence,spans) is None
+
+def test_abbreviated_date_span_kept():
+    from app.assessment import build_spans
+    e={"id":"nasa","kind":"article body","excerpt":"The lunar lander arrived on Aug. 23, 2023. Other text follows.","dependency_group":"nasa","title":"NASA"}
+    assert any("Aug. 23, 2023" in s["quote"] for s in build_spans("lunar landed August 2023",[e]))
+
+def test_exact_location_guard():
+    from app.assessment import Assessment,Citation
+    from app.context_guard import guard_precision
+    a=Assessment(verdict="supported",explanation="fixture",citations=[Citation(evidence_id="1",quote="The lander landed near the lunar south pole."),Citation(evidence_id="2",quote="The spacecraft touched down near the lunar south pole.")])
+    result=guard_precision("The lander landed exactly at the lunar south pole.",a)
+    assert result.verdict=="mixed" and result.context_findings[0].dimension=="location"
+
+def test_missing_topic_gate():
+    from app.assessment import sufficient_spans
+    spans=[{"source_group":"one","quote":"The lunar lander landed near the Moon south pole in August 2023."},{"source_group":"two","quote":"The lunar lander landed near the Moon south pole on August 23, 2023."}]
+    assert sufficient_spans("The lunar lander landed on the Moon in 2024.",spans)
+    assert not sufficient_spans("The lunar lander hosted an undisclosed operational restaurant.",spans)

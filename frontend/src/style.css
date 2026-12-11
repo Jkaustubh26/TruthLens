@@ -7,3 +7,15 @@
 .mode button.selected{background:#fff;color:#204e3b;box-shadow:0 2px 5px #16382b14}
 .panel>label{margin-top:18px}.panel input[type=file]{padding:15px;border-style:dashed}.panel textarea[rows="2"]{min-height:70px}
 .providerchart{display:grid;gap:14px;margin-top:14px}.providerchart .row{font-size:12px}.providerchart .row span{color:#6b8277}.bartrack{height:7px;background:#e7eeea;border-radius:8px;overflow:hidden;margin-top:6px}.bar{height:100%;border-radius:8px}.bar.success{background:#53a985}.bar.failure{background:#cd9860}.steps{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}.steps>div{display:flex;align-items:center;gap:5px;font-size:11px;text-transform:capitalize;color:#84978b}.steps>div.done{color:#2c7857;font-weight:700}.stepnumber{width:17px;height:17px;display:grid;place-items:center;border-radius:50%;border:1px solid #bdcdc2;font-size:10px}.article-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}.evidence details{font-size:13px;margin-top:8px}.evidence summary{cursor:pointer;color:#286a50;font-weight:600}.source-link{display:inline-flex;align-items:center;color:#286b50;font-weight:600;text-decoration:underline}.history:hover{border-color:#76b69b}.history>span:first-child{max-width:72%}
+@theme inline {
+  --color-primary: #0f766e;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e6eee8;
+  --color-secondary-foreground: #25483b;
+  --color-background: #ffffff;
+  --color-accent: #e6f3eb;
+  --color-accent-foreground: #204f37;
+  --color-ring: #56ab88;
+  --color-input: #cedbd3;
+  --color-destructive: #b34438;
+}
