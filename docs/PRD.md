@@ -1,3 +1,5 @@
 # Product requirements
 TruthLens investigates public potentially misleading claims including genuine media with false context. Windows RTX4050 6GB/16GB, zero paid API. Inputs: text/image/video/article URL, region/date/source, candidate URLs. Shared claims and evidence pipeline; show sourced quotes, source dependency, context, progress and abstention. History and research lab local. Acceptance: authentic evidence, validated citations, bounded network and uploads, honest partial failures; no verdict from search relevance. Test English/Hindi/Marathi separately; no unsupported accuracy claims.
 
+
+Supplied HLD P0: text/image/video/URL, user context, atomic claims, provider-independent retrieval, relevance, duplicate/dependency groups, stance, half-truth/context, evidence-backed report, SSE, multilingual input and assisted reverse discovery. P1: history, timeline, provenance and downloadable report. Future only: internet-wide reverse search, monitoring, advanced deepfake detection. See HLD/LLD and explicitly track limitations. Non-functional target <90 seconds text, not guaranteed.

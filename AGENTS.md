@@ -9,3 +9,6 @@ Read README, docs/PRD.md, ARCHITECTURE.md and ROADMAP.md before changing code. R
 - Never default to true/false. Show abstention, source scope and contradictions explicitly. Use Unicode-safe English/Hindi/Marathi tests; don't claim multilingual accuracy without benchmarks.
 - On Dec 15 no new major features. Provide reproducible release instructions and verify official challenge terms before submission.
 
+
+## Architectural baseline
+Read docs/HLD.md and docs/LLD.md first. Source: supplied design from Challenge Problem Ideas. Update deviations in DECISIONS; keep working vertical slices and normalized data migrations additive. Maintain /api/v1 typed contracts, actual persisted events, explicit state transitions, and bounded worker concurrency. Do not introduce microservices, Streamlit, Gradio, billing or cloud model fallback. 

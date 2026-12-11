@@ -12,3 +12,5 @@
 | CPU int8 tiny whisper | Actual functional transcript; low VRAM contention with Ollama. |
 | Optional embeddings / NLI | Defer until lexical and Qwen probes establish baseline. |
 | No automated Lens | User manually obtains related images and URLs; no API scraping or billing. |
+
+Supplied architecture baseline: HLD/LLD in Challenge Problem Ideas (read 11 Dec). Adopt versioned REST, schemas, explicit state transitions and normalized records additively. Compatibility snapshot kept for existing history; avoid introducing dozens of empty future modules. Official shadcn Button installed, adapted to existing styling. Core P0 first; optional E5/NLI, React Router, Query, Recharts, Alembic, FTS5, CLIP/PySceneDetect deferred pending value.

@@ -23,3 +23,6 @@ Video: MP4 <=16 MiB, first 15 seconds; up to three sampled thumbnail frames, loc
 Ollama installed separately via official package. Models are free local downloads: qwen3:4b (primary) and qwen3:1.7b (fallback); see https://ollama.com/library/qwen3. If not present, start Ollama and run `ollama pull qwen3:4b` and optionally `ollama pull qwen3:1.7b`. The API never invokes cloud models or downloads weights automatically.
 
 Reproducible Windows setup: `setup.ps1` installs locked packages, builds the frontend; `setup.ps1 -InstallModels` also downloads the free model files when Ollama is installed. `test.ps1` runs offline unit tests and the production build. Live provider/assessment benchmarks are separate scripts and require internet for retrieval. Use `run.ps1` to serve the app on 127.0.0.1.
+
+## Architecture alignment
+HLD and LLD are in docs/HLD.md and docs/LLD.md; mandatory stack remains local React/TS/Vite/Tailwind/shadcn, FastAPI/Pydantic/SQLite/SQLAlchemy, REST/SSE. All four modes reuse the text evidence pipeline via human review of extracted content. No fabricated evidence or fake progress.
