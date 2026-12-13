@@ -48,6 +48,7 @@ class EvidenceLead(BaseModel):
     date:str|None=None
     kind:str
     dependency_group:str
+    dependency_reasons:list[str]=Field(default_factory=list)
     relevance:float=Field(ge=0,le=1)
     domain:str|None=None
     canonical_url:str|None=None
@@ -58,6 +59,7 @@ class ProviderStatus(BaseModel):
     state:Literal["ok","unavailable"]
     count:int=Field(ge=0)
     elapsed_ms:int=Field(ge=0)
+    claim_index:int|None=None
     error:str|None=None
 
 class Citation(BaseModel):
@@ -67,12 +69,22 @@ class ContextFinding(Citation):
     dimension:str
     observation:str
 
+class ClaimResult(BaseModel):
+    claim_index:int=Field(ge=0,lt=6)
+    verdict:Literal["supported","contradicted","mixed","insufficient"]
+    explanation:str
+    model:str|None=None
+    citations:list[Citation]=Field(default_factory=list)
+    context_findings:list[ContextFinding]=Field(default_factory=list)
+    evidence_scores:dict[str,float]=Field(default_factory=dict)
+
 class Snapshot(BaseModel):
     schema_version:int=1
     id:str
     input:LegacyRequest
     stage:Stage
     claims:list[str]=Field(default_factory=list)
+    claim_results:list[ClaimResult]=Field(default_factory=list)
     providers:list[ProviderStatus]=Field(default_factory=list)
     evidence:list[EvidenceLead]=Field(default_factory=list)
     assessment:str
@@ -91,5 +103,3 @@ class ImportResult(BaseModel):
     url:str
     article:str
     note:str
-
-

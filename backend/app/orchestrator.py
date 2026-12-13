@@ -1,61 +1,115 @@
-"""Bounded single-job orchestration; persist each actual stage and provider result."""
+"""Run bounded retrieval and assessment for each extracted claim."""
 from threading import BoundedSemaphore
 import time
-from .retrieval import discover
-from .rank import rank
-from .claim_extractor import extract
-from .url_import import import_article
+
 from .assessment import local_assess
+from .claim_extractor import extract
+from .rank import canonical_url, rank, relevance
+from .retrieval import discover
+from .url_import import import_article
+
 
 class InvestigationOrchestrator:
-    def __init__(self,repo):
-        self.repo=repo
-        self.worker=BoundedSemaphore(1)
-    def run(self,id,data):
-        with self.worker:
-            self._run(id,data)
-    def _run(self,id,data):
-        def save(): self.repo.save(id,data)
-        try:
-            data["stage"]="extracting";save()
-            data["claims"],data["extractor"]=extract(data["input"]["text"])
-            data["stage"]="retrieving";save()
-            query=" ".join(data["claims"][:1]+[data["input"]["region"]]).strip()[:220]
-            data["query"]=query
-            def progress(name,status):
-                data["providers"].append(status);save()
-            items,_=discover(query,progress)
-            for url in data["input"].get("candidate_urls",[]):
-                start=time.perf_counter()
-                try:
-                    excerpt=import_article(url)
-                    items.append({"title":url,"url":url,"excerpt":excerpt,"provider":"User URL","date":None,"kind":"article body"})
-                    status={"provider":"User URL","state":"ok","count":1}
-                except Exception as exc:
-                    status={"provider":"User URL","state":"unavailable","count":0,"error":type(exc).__name__}
-                status["elapsed_ms"]=round((time.perf_counter()-start)*1000)
-                progress("User URL",status)
-            data["evidence"]=rank(query,items)
-            data["stage"]="assessing";save()
-            data["assessment"]="Unresolved — insufficient assessed evidence"
-            data["verdict"]="insufficient"
-            data["explanation"]="No grounded stance assessment was accepted for the first claim. Retrieved leads are not proof."
-            context={k:data["input"][k] for k in ("region","date","source","language") if k in data["input"]}
-            model_result=local_assess(data["claims"][0] if data["claims"] else data["input"]["text"],data["evidence"],context)
-            if model_result:
-                assessment,model=model_result
-                data["verdict"]=assessment.verdict
-                data["assessment"]="Unresolved — insufficient assessed evidence" if assessment.verdict=="insufficient" else "Provisional: "+assessment.verdict.capitalize()
-                data["explanation"]="Provisional local assessment of the first claim; literal citation validation passed. Human review of relevance and stance is required."
-                data["citations"]=[c.model_dump() for c in assessment.citations]
-                if assessment.guard_note:data["explanation"]+=" "+assessment.guard_note
-                data["model"]=model
-                data["context_findings"]=[c.model_dump() for c in assessment.context_findings]
-            data["stage"]="complete";save()
-        except Exception:
-            # No fabricated verdict on a failure. Preserve last observed data.
-            previous=self.repo.get(id)
-            if previous and previous["stage"] not in {"complete","failed"}:
-                previous.update(stage="failed",verdict="insufficient",assessment="Unresolved — investigation failed",explanation="Investigation could not complete; no truth verdict was issued.",error_code="investigation_failed")
-                self.repo.save(id,previous)
+    def __init__(self, repo):
+        self.repo = repo
+        self.worker = BoundedSemaphore(1)
 
+    def run(self, id, data):
+        with self.worker:
+            self._run(id, data)
+
+    def _run(self, id, data):
+        def save():
+            self.repo.save(id, data)
+
+        try:
+            data["schema_version"] = 2
+            data["stage"] = "extracting"
+            save()
+            data["claims"], data["extractor"] = extract(data["input"]["text"])
+            data["claims"] = list(dict.fromkeys(data["claims"])) or [data["input"]["text"].strip()]
+            data["claim_results"] = []
+            data["stage"] = "retrieving"
+            save()
+
+            items = []
+            claim_urls = []
+            for index, claim in enumerate(data["claims"]):
+                query = f'{claim} {data["input"]["region"]}'.strip()[:220]
+                if index == 0:
+                    data["query"] = query  # Legacy snapshot field.
+
+                def progress(_name, status):
+                    data["providers"].append({**status, "claim_index": index})
+                    save()
+
+                found, _ = discover(query, progress)
+                items.extend(found)
+                claim_urls.append({canonical_url(item["url"]) for item in found})
+
+            candidate_urls = set()
+            for url in data["input"].get("candidate_urls", []):
+                start = time.perf_counter()
+                try:
+                    excerpt = import_article(url)
+                    items.append({"title": url, "url": url, "excerpt": excerpt,
+                                  "provider": "User URL", "date": None, "kind": "article body"})
+                    candidate_urls.add(canonical_url(url))
+                    status = {"provider": "User URL", "state": "ok", "count": 1}
+                except Exception as exc:
+                    status = {"provider": "User URL", "state": "unavailable",
+                              "count": 0, "error": type(exc).__name__}
+                status["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
+                data["providers"].append(status)
+                save()
+
+            data["evidence"] = rank(" ".join(data["claims"]), items)
+            data["stage"] = "assessing"
+            save()
+            context = {k: data["input"][k] for k in ("region", "date", "source", "language") if k in data["input"]}
+            for index, claim in enumerate(data["claims"]):
+                allowed_urls = claim_urls[index] | candidate_urls
+                evidence = [
+                    {**item, "relevance": relevance(claim, item)}
+                    for item in data["evidence"] if item["canonical_url"] in allowed_urls
+                ]
+                evidence.sort(key=lambda item: item["relevance"], reverse=True)
+                result = {
+                    "claim_index": index,
+                    "verdict": "insufficient",
+                    "explanation": "No grounded assessment was accepted for this claim.",
+                    "evidence_scores": {item["id"]: item["relevance"] for item in evidence},
+                }
+                model_result = local_assess(claim, evidence, context)
+                if model_result:
+                    assessment, model = model_result
+                    result.update(assessment.model_dump(exclude={"guard_note", "explanation"}), model=model)
+                    if assessment.verdict != "insufficient":
+                        result["explanation"] = "Provisional local assessment with validated citations."
+                    if assessment.guard_note:
+                        result["explanation"] += " " + assessment.guard_note
+                data["claim_results"].append(result)
+                if len(data["claims"]) > 1:
+                    data["assessment"] = f'Assessed {index + 1} of {len(data["claims"])} claims'
+                save()
+
+            if len(data["claim_results"]) == 1:
+                result = data["claim_results"][0]
+                data.update({key: result[key] for key in ("verdict", "explanation", "model", "citations", "context_findings") if key in result})
+                data["assessment"] = ("Unresolved — insufficient assessed evidence"
+                                      if result["verdict"] == "insufficient"
+                                      else "Provisional: " + result["verdict"].capitalize())
+            else:
+                data["assessment"] = f'{len(data["claim_results"])} claim assessments'
+                data["explanation"] = "Each claim has its own verdict and evidence."
+                data["verdict"] = "insufficient"
+            data["stage"] = "complete"
+            save()
+        except Exception:
+            previous = self.repo.get(id)
+            if previous and previous["stage"] not in {"complete", "failed"}:
+                previous.update(stage="failed", verdict="insufficient",
+                                assessment="Unresolved — investigation failed",
+                                explanation="Investigation stopped before completion.",
+                                error_code="investigation_failed")
+                self.repo.save(id, previous)

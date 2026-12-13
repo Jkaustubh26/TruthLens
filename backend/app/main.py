@@ -104,7 +104,8 @@ async def events(id:str,last_event_id:str|None=Header(default=None)):
     except ValueError:after=0
     async def stream():
         cursor=after
-        for _ in range(1000):
+        idle_polls = 0
+        while True:
             batch=await asyncio.to_thread(repo.events,id,cursor)
             if batch:
                 for seq,raw in batch:
@@ -117,11 +118,13 @@ async def events(id:str,last_event_id:str|None=Header(default=None)):
                     # Legacy snapshots predate event logging; send current state only.
                     yield "data: "+json.dumps(data,ensure_ascii=False)+"\n\n"
                     return
+                idle_polls += 1
+                if idle_polls >= 50:
+                    yield ": keepalive\n\n"
+                    idle_polls = 0
             await asyncio.sleep(.3)
     return StreamingResponse(stream(),media_type="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
 
 app.include_router(media_router)
 dist=Path(__file__).resolve().parents[2]/"frontend"/"dist"
 if dist.is_dir():app.mount("/",StaticFiles(directory=str(dist),html=True),name="frontend")
-
-

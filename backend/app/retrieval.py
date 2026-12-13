@@ -57,7 +57,32 @@ def rss(client, query):
     from .rank import tokens
     return [{"title":x.findtext("title",""),"url":x.findtext("link",""),"excerpt":x.findtext("description",""),"provider":"BBC RSS","date":x.findtext("pubDate"),"kind":"publisher feed"} for x in root.findall(".//item") if len(tokens(query)&tokens(x.findtext("title","")+" "+x.findtext("description","")))>=2][:8]
 
-PROVIDERS = [FunctionProvider("Wikimedia",wiki),FunctionProvider("GDELT",gdelt),FunctionProvider("BBC RSS",rss)]
+def crossref(client, query):
+    import json
+    from urllib.parse import quote
+
+    data = json.loads(read(client, "https://api.crossref.org/works", {
+        "query.bibliographic": query,
+        "rows": 5,
+        "select": "DOI,title,publisher,published,abstract",
+    }))
+    results = []
+    for work in data["message"]["items"]:
+        titles = work.get("title") or []
+        doi = work.get("DOI", "")
+        if not titles or not re.fullmatch(r"10\.\d{4,9}/\S+", doi):
+            continue
+        dates = (work.get("published") or {}).get("date-parts") or [[]]
+        date = "-".join(f"{value:02d}" for value in dates[0]) or None
+        abstract = html.unescape(re.sub(r"<[^>]*>", " ", work.get("abstract") or ""))
+        results.append({
+            "title": titles[0], "url": "https://doi.org/" + quote(doi.lower(), safe="/"),
+            "excerpt": " ".join(abstract.split())[:2000], "provider": "Crossref",
+            "date": date, "kind": "scholarly lead",
+        })
+    return results
+
+PROVIDERS = [FunctionProvider("Wikimedia",wiki),FunctionProvider("GDELT",gdelt),FunctionProvider("BBC RSS",rss), FunctionProvider("Crossref",crossref)]
 def discover(query, progress=lambda *_:None):
     evidence, statuses = [], []
     with httpx.Client(timeout=httpx.Timeout(8,connect=4),follow_redirects=False,trust_env=False,headers=HEADERS) as client:
@@ -74,7 +99,3 @@ def discover(query, progress=lambda *_:None):
             statuses.append(status)
             progress(name,status)
     return evidence,statuses
-
-
-
-

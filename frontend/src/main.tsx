@@ -8,11 +8,12 @@ import { UrlLab } from './UrlLab'
 import './style.css'
 import {API,createText,apiJson} from './services/api'
 
-type Evidence = { id:string; title:string; url:string; excerpt:string; provider:string; date:string|null; kind:string; dependency_group:string; relevance:number }
-type Provider = { provider:string; state:string; count:number; elapsed_ms:number }
+type Evidence = { id:string; title:string; url:string; excerpt:string; provider:string; date:string|null; kind:string; dependency_group:string; dependency_reasons?:string[]; relevance:number }
+type Provider = { provider:string; state:string; count:number; elapsed_ms:number; claim_index?:number|null }
 type Citation = { evidence_id:string; quote:string }
 type Input = { text:string; region:string; date:string; source:string; candidate_urls?:string[] }
-type Result = { id:string; input:Input; stage:string; claims:string[]; providers:Provider[]; evidence:Evidence[]; assessment:string; explanation:string; citations?:Citation[]; model?:string; extractor?:string; context_findings?: (Citation & { dimension:string; observation:string })[] }
+type ClaimResult = { claim_index:number; verdict:string; explanation:string; model?:string|null; evidence_scores:Record<string,number>; citations:Citation[]; context_findings:(Citation & { dimension:string; observation:string })[] }
+type Result = { id:string; input:Input; stage:string; claims:string[]; claim_results?:ClaimResult[]; providers:Provider[]; evidence:Evidence[]; assessment:string; explanation:string; citations?:Citation[]; model?:string; extractor?:string; context_findings?: (Citation & { dimension:string; observation:string })[] }
 type Mode = 'text'|'image'|'video'|'url'
 const modes = [{id:'text',label:'Text',icon:MessageSquareText},{id:'image',label:'Image',icon:Image},{id:'video',label:'Video',icon:Video},{id:'url',label:'Article URL',icon:Link2}] as const
 const navigation = [{id:'investigate',label:'Investigate',icon:Search},{id:'history',label:'History',icon:History},{id:'lab',label:'Research Lab',icon:FlaskConical}]
@@ -79,7 +80,7 @@ function App() {
           <label>Candidate article URLs (optional · up to 2 HTTPS URLs)<textarea rows={2} value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs, one per line"/></label>
           <div className="action"><small>Search submits public claim terms to free providers. Avoid private details.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div>
         </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={review}/>:<VideoLab useText={review}/>}
-        {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r} onReview={review}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
+        {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
       </>:tab==='history'?<>
         <div className="hero"><span className="eyebrow"><History size={15}/> LOCAL ARCHIVE</span><h1>Investigation history</h1><p>Saved on this device in SQLite.</p></div>
         {history.length===0&&<p className="panel">No saved investigations.</p>}
@@ -95,9 +96,9 @@ function App() {
 
 function ProviderChart({providers}:{providers:Provider[]}){
   const max=Math.max(1,...providers.map(p=>p.elapsed_ms))
-  return <div className="providerchart">{providers.map((p,i)=><div key={i}><div className="row"><strong>{p.provider}</strong><span>{p.state} · {p.elapsed_ms} ms · {p.count} leads</span></div><div className="bartrack"><div className={'bar '+(p.state==='ok'?'success':'failure')} style={{width:Math.max(2,p.elapsed_ms/max*100)+'%'}}/></div></div>)}</div>
+  return <div className="providerchart">{providers.map((p,i)=><div key={i}><div className="row"><strong>{p.provider}{p.claim_index != null && ` · Claim ${p.claim_index + 1}`}</strong><span>{p.state} · {p.elapsed_ms} ms · {p.count} leads</span></div><div className="bartrack"><div className={'bar '+(p.state==='ok'?'success':'failure')} style={{width:Math.max(2,p.elapsed_ms/max*100)+'%'}}/></div></div>)}</div>
 }
-function Report({r,onReview}:{r:Result;onReview:(text:string)=>void}){
+function Report({r}:{r:Result}){
   const steps=['queued','extracting','retrieving','assessing','complete']
   const index=steps.indexOf(r.stage)
   const groups=new Set(r.evidence.map(e=>e.dependency_group)).size
@@ -107,9 +108,31 @@ function Report({r,onReview}:{r:Result;onReview:(text:string)=>void}){
       <div className="row"><h2>Investigation report</h2><span className="badge">{r.stage}</span></div>
       <div className="steps">{steps.map((stage,i)=><div key={stage} className={i<=index?'done':''}>{i<index||r.stage==='complete'?<CheckCircle2 size={16}/>:<span className="stepnumber">{i+1}</span>}{stage}</div>)}</div>
       <div className="notice"><AlertTriangle size={19}/><div><strong>{r.assessment}</strong><p>{r.explanation||'Waiting for retrieval and ranking.'}</p>{r.model&&<small>Local model: {r.model}</small>}</div></div>
-      {r.citations?.map((c,i)=><blockquote key={i} className="claim">“{c.quote}” {citation(c)}</blockquote>)}
-      {r.context_findings&&r.context_findings.length>0&&<><h3>Provisional context findings</h3>{r.context_findings.map((c,i)=><div className="claim" key={i}><strong>{c.dimension.replaceAll('_',' ')}</strong><p>{c.observation}</p><blockquote>“{c.quote}” {citation(c)}</blockquote></div>)}</>}
-      <h3>Extracted claims</h3><p className="sub">{r.extractor||"Sentence baseline"} · Search covers the first claim; investigate other claims separately.</p>{r.claims.map((c,i)=><div key={i} className="claim row"><span>{c}</span>{i>0&&<button className="source-link" onClick={()=>onReview(c)}>Review <ArrowUpRight size={12}/></button>}</div>)}
+      {!r.claim_results?.length && r.citations?.map((c,i)=><blockquote key={i} className="claim">“{c.quote}” {citation(c)}</blockquote>)}
+      {!r.claim_results?.length&&r.context_findings&&r.context_findings.length>0&&<><h3>Provisional context findings</h3>{r.context_findings.map((c,i)=><div className="claim" key={i}><strong>{c.dimension.replaceAll('_',' ')}</strong><p>{c.observation}</p><blockquote>“{c.quote}” {citation(c)}</blockquote></div>)}</>}
+      <h3>Claims and verdicts</h3>
+      <p className="sub">{r.extractor || "Sentence baseline"}</p>
+      {r.claims.map((claim, index) => {
+        const result = r.claim_results?.find(item => item.claim_index === index)
+        return <div key={index} className="claim">
+          <div className="row"><strong>{claim}</strong>{result && <span className="badge">{result.verdict === 'insufficient' ? 'Unresolved' : 'Provisional: ' + result.verdict}</span>}</div>
+          {result && <><p>{result.explanation}</p>
+            {result.model && <small>Local model {result.model}</small>}
+            <details>
+              <summary>{Object.keys(result.evidence_scores).length} evidence leads for this claim</summary>
+              <ul>{Object.entries(result.evidence_scores).sort((a,b) => b[1] - a[1]).map(([id]) => {
+                const item = r.evidence.find(lead => lead.id === id)
+                return item && <li key={id}><a className="source-link" href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a> · {item.kind}</li>
+              })}</ul>
+            </details>
+            {result.citations.map((c, i) => <blockquote key={i}>“{c.quote}” {citation(c)}</blockquote>)}
+            {result.context_findings.map((finding, i) => <div key={i}>
+              <strong>{finding.dimension.replaceAll('_', ' ')}</strong><p>{finding.observation}</p>
+              <blockquote>“{finding.quote}” {citation(finding)}</blockquote>
+            </div>)}
+          </>}
+        </div>
+      })}
       <h3>Provider activity</h3><ProviderChart providers={r.providers}/>
     </div>
     <div className="row"><h2>Evidence leads</h2><span className="badge">{r.evidence.length} unique · {groups} heuristic groups</span></div>
@@ -119,11 +142,8 @@ function Report({r,onReview}:{r:Result;onReview:(text:string)=>void}){
       <a href={e.url} target="_blank" rel="noopener noreferrer">{e.title}<ArrowUpRight size={16}/></a>
       <p>{e.excerpt?e.excerpt.slice(0,360)+(e.excerpt.length>360?'…':''):'Headline only — article content not retrieved.'}</p>
       {e.excerpt.length>360&&<details><summary>Show retrieved article text</summary><p className="article-text">{e.excerpt}</p></details>}
-      <small><Layers size={14}/> Dependency group: {e.dependency_group} {e.date&&'· '+e.date}</small>
+      <small><Layers size={14}/> Dependency group: {e.dependency_group} {e.dependency_reasons?.length ? `· ${e.dependency_reasons.join(", ")}` : ""} {e.date&&'· '+e.date}</small>
     </article>)}
   </section>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
-
-
-

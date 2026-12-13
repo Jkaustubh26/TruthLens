@@ -155,24 +155,45 @@ class Repository:
             s.merge(Claim(id=key(d.id,"claim",str(i)),investigation_id=d.id,ordinal=i,original_text=value,normalized_claim=value,claimed_location=inp.region,claimed_date=inp.date,extraction_metadata=json.dumps({"extractor":d.extractor})))
         s.flush()
         groups={}
+        claim_results = {result.claim_index: result for result in d.claim_results}
         for e in d.evidence:
             g=key(d.id,"group",e.dependency_group);eid=key(d.id,"evidence",e.id)
             if g not in groups:
                 groups[g]=eid
                 existing=s.get(EvidenceGroup,g)
-                if not existing: s.add(EvidenceGroup(id=g,investigation_id=d.id,representative_evidence_id=eid,group_type="heuristic",attribution=e.dependency_group,dependency_basis=json.dumps({"basis":"publisher, title, lexical duplicate clustering"}),created_at=now))
+                if not existing: s.add(EvidenceGroup(id=g,investigation_id=d.id,representative_evidence_id=eid,group_type="heuristic",attribution=e.dependency_group,dependency_basis=json.dumps({"basis": e.dependency_reasons}),created_at=now))
             s.flush()
             current=s.get(Evidence,eid)
             canonical=getattr(e,"canonical_url",None) or e.url
             s.merge(Evidence(id=eid,investigation_id=d.id,public_id=e.id,provider=e.provider,source_url=e.url,canonical_url=canonical,publisher=e.domain,title=e.title,content=e.excerpt,published_at=e.date,retrieved_at=current.retrieved_at if current else None if legacy else now,content_hash=hashlib.sha256(e.excerpt.encode()).hexdigest(),evidence_group_id=g,extraction_status=e.kind,metadata_json=json.dumps({"legacy_backfill":legacy})))
             s.flush()
-            if d.claims:
-                cite=next((x for x in d.citations if x.evidence_id==e.id),None)
-                start=e.excerpt.find(cite.quote) if cite else -1
-                s.merge(ClaimEvidence(claim_id=key(d.id,"claim","0"),evidence_id=eid,relevance_score=e.relevance,stance="unassessed",supporting_excerpt=cite.quote if cite and start>=0 else None,excerpt_start=start if start>=0 else None,excerpt_end=start+len(cite.quote) if cite and start>=0 else None))
+            associations = []
+            for index, result in claim_results.items():
+                if index < len(d.claims) and e.id in result.evidence_scores:
+                    associations.append((index, result.evidence_scores[e.id], result.citations))
+            if d.schema_version == 1 and d.claims:
+                associations.append((0, e.relevance, d.citations))
+            for index, score, citations in associations:
+                cite = next((item for item in citations if item.evidence_id == e.id), None)
+                start = e.excerpt.find(cite.quote) if cite else -1
+                s.merge(ClaimEvidence(
+                    claim_id=key(d.id, "claim", str(index)), evidence_id=eid,
+                    relevance_score=score, stance="unassessed",
+                    supporting_excerpt=cite.quote if start >= 0 else None,
+                    excerpt_start=start if start >= 0 else None,
+                    excerpt_end=start + len(cite.quote) if start >= 0 else None,
+                ))
         if d.stage in TERMINAL:
-            if d.claims:
-                s.merge(Verdict(id=key(d.id,"verdict","0"),claim_id=key(d.id,"claim","0"),label=d.verdict,rationale=d.explanation,model=d.model,limitations="Provisional; heuristic grouping and literal citations are not semantic proof."))
+            verdicts = [(index, result.verdict, result.explanation, result.model)
+                        for index, result in claim_results.items() if index < len(d.claims)]
+            if d.schema_version == 1 and d.claims:
+                verdicts.append((0, d.verdict, d.explanation, d.model))
+            for index, label, rationale, model in verdicts:
+                s.merge(Verdict(
+                    id=key(d.id, "verdict", str(index)), claim_id=key(d.id, "claim", str(index)),
+                    label=label, rationale=rationale, model=model,
+                    limitations="Provisional assessment with heuristic source grouping and literal citations.",
+                ))
             s.merge(Report(investigation_id=d.id,schema_version=d.schema_version,report_json=d.model_dump_json(),created_at=now))
     def save(self,id,data):
         snapshot=Snapshot.model_validate(data)
@@ -199,5 +220,3 @@ class Repository:
     def events(self,id,after):
         with Session(self.engine) as s:
             return [(r.sequence_number,r.snapshot) for r in s.scalars(select(JobEvent).where(JobEvent.investigation_id==id,JobEvent.sequence_number>after).order_by(JobEvent.sequence_number))]
-
-

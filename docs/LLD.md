@@ -21,7 +21,7 @@ Existing investigations(id, payload, created) snapshot is retained for read comp
 - claims: id, investigation FK, ordinal, original_text, normalized_claim, claim_type, entities_json, claimed location/date, implied conclusion, timestamps, extraction metadata.
 - evidence_groups: id, investigation FK, representative, group type, attribution, dependency basis, created_at.
 - evidence: id, investigation FK, stable public id, provider, source/canonical URL, publisher, title, content, published/retrieved time, SHA-256, group FK, extraction state, metadata. Unique canonical URL per investigation.
-- claim_evidence: claim FK / evidence FK composite, relevance, stance, literal supporting excerpt and offsets, analysis JSON. Association for investigated first claim only in MVP.
+- claim_evidence: claim FK / evidence FK composite, relevance, stance, literal supporting excerpt and offsets, analysis JSON. One association per claim and matching discovery result or user-supplied candidate.
 - verdicts: id, claim FK, label, rationale, limitations, model.
 - reports: investigation FK, schema version, report snapshot, created time.
 - job_events: investigation FK, sequence, stage, message and snapshot; actual persisted events only. Existing history rows backfilled without fictitious events.
@@ -37,9 +37,8 @@ QUEUED → EXTRACTING → RETRIEVING → ASSESSING → COMPLETE. Nonterminal →
 3. Find evidence via adapter protocol; bounded public requests; record failures separately.
 4. Normalize URL, rank lexical coverage, build transitive dependency groups using domain/title/content similarity.
 5. Before local AI, ensure sufficient topical coverage across two heuristic groups; use exact source-span IDs and validate citation membership, excerpts, and source groups. Relevance not truth; absent mention not contradiction. Context precision guard avoids stronger assertions based on weak context. Output provisional support, contradiction, mixed or insufficient.
-6. Persist reports and progress events. Never fake backend results.
+6. Persist reports, per-claim results and progress events. Schema version 2 adds claim_results while keeping the legacy single-claim fields. Multi-claim reports have separate verdicts.
 ## Media security
 JPEG/PNG/WebP ≤4 MiB, 12 MP limit, verify decoder, SHA/pHash/SIFT/RANSAC, local Tesseract; MP4 ≤16 MiB, first 15s up to 3 nominal frames, bounded FFmpeg child and local Whisper, no links fetched automatically. Child is not OS sandbox. URL only HTTPS publicly resolved and pinned, no creds/custom ports/redirects, robots checked; user explicitly selects candidates.
 ## Testing/release
 Pytest invariants and real subprocess smoke, Vite compile, actual provider and model probes (see BENCHMARKS). Feature freeze Dec 15; release Dec 16. Public GitHub publication/submission requires user consent.
-
