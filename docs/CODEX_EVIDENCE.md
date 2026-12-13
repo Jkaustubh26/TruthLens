@@ -28,3 +28,6 @@ The corrected focused run passed seven tests. The final test.ps1 run passed 32 b
 
 ## Video and Research Lab integration
 Added source-relative FFmpeg frame timestamps, bounded Whisper segments, detected language, and measured video timings. The Research Lab displays the latest video result while the page is open, including a transcript handoff for human review. The focused video test passed. Full test.ps1 passed 32 backend tests and the TypeScript/Vite production build. The speech fixture produced a timestamped local English transcript through the API test client. Model and reasoning settings for this development session were not recorded.
+
+## Competition demo rehearsal
+Added a reproducible archive-to-report runner and presentation steps. The first run exposed a false supported verdict for a caption with a wrong year. Added a year substantiation guard, preserved year headings with timeline events, and kept dated choices balanced by source group. The final live run passed the demo checks with an unresolved verdict and four grounded NASA/Smithsonian excerpts. The raw Whisper output remained inaccurate on the noisy recording. Focused safety tests passed 16 cases. Full test.ps1 passed 34 backend tests and built the frontend. Local assessment models used during the rehearsal were Qwen3 4B and 1.7B; development agent reasoning settings were not recorded.

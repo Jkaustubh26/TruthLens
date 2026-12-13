@@ -61,3 +61,22 @@ def test_missing_topic_gate():
     spans=[{"source_group":"one","quote":"The lunar lander landed near the Moon south pole in August 2023."},{"source_group":"two","quote":"The lunar lander landed near the Moon south pole on August 23, 2023."}]
     assert sufficient_spans("The lunar lander landed on the Moon in 2024.",spans)
     assert not sufficient_spans("The lunar lander hosted an undisclosed operational restaurant.",spans)
+
+def test_supported_year_requires_a_citation_with_that_year():
+    from app.assessment import Assessment, Citation
+    from app.context_guard import guard_precision
+
+    assessment = Assessment(verdict="supported", explanation="Example",
+                            citations=[Citation(evidence_id="s1", quote="The spacecraft made its first landing in July 1969.")])
+    assert guard_precision("The spacecraft made its first landing in July 1972.", assessment).verdict == "insufficient"
+
+
+def test_timeline_span_retains_heading_date():
+    from app.assessment import build_spans
+
+    excerpt = "July 20, 1969\n10:56 pm ET\nNeil Armstrong took his first steps on the Moon."
+    evidence = [{"id": "timeline", "title": "Timeline", "kind": "article body",
+                 "dependency_group": "museum", "excerpt": excerpt}]
+    spans = build_spans("Neil Armstrong first stepped on the Moon in 1972.", evidence)
+    assert any("July 20, 1969" in span["quote"] and "first steps" in span["quote"] for span in spans)
+    assert all(span["quote"] in excerpt for span in spans)

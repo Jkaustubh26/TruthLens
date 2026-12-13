@@ -5,6 +5,14 @@ from .rank import tokens
 def guard_precision(claim,assessment):
     """Never let a general fact silently support a stronger precise/absolute statement."""
     if assessment.verdict!="supported": return assessment
+    year_pattern = r"\b(?:18|19|20)\d{2}\b"
+    asserted_years = set(re.findall(year_pattern, claim))
+    cited_years = {year for citation in assessment.citations
+                   for year in re.findall(year_pattern, citation.quote)}
+    if asserted_years - cited_years:
+        assessment.verdict = "insufficient"
+        assessment.guard_note = "The citations did not substantiate the claim’s stated year."
+        return assessment
     lower=claim.casefold()
     target=re.search(r"\bexactly\s+(?:at|in|on)\s+(?:the\s+)?([^.!?]+)",lower)
     if target:
@@ -33,4 +41,3 @@ def guard_precision(claim,assessment):
             assessment.verdict="insufficient"
             assessment.guard_note="The cited evidence does not explicitly confirm the absolute scope of the claim."
     return assessment
-

@@ -9,3 +9,5 @@ Dec 17 deadline per user. Timebox blockers 60–90 minutes, no paid fallback.
 
 
 Updated Day 0 (11 Dec): retrieval + text vertical, image + video prototypes, browser integration and model probes completed incrementally; align HLD/LLD, typed API & add-only relational schema / persistent event lifecycle. Dec 12–14 prioritize reliable sufficiency and grounded context, richer real benchmark/coverage, media workflow quality and release UX. Freeze major features Dec 15; release Dec 16.
+
+Additional search and OCR languages are future scope. Competition validation covers the tested English, Hindi, and Marathi workflows and the Apollo 11 demo documented in DEMO.md.
