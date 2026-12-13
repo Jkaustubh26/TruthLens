@@ -11,7 +11,7 @@ import {API,createText,apiJson} from './services/api'
 type Evidence = { id:string; title:string; url:string; excerpt:string; provider:string; date:string|null; kind:string; dependency_group:string; dependency_reasons?:string[]; relevance:number }
 type Provider = { provider:string; state:string; count:number; elapsed_ms:number; claim_index?:number|null }
 type Citation = { evidence_id:string; quote:string }
-type Input = { text:string; region:string; date:string; source:string; candidate_urls?:string[] }
+type Input = { text:string; region:string; date:string; source:string; language?:string; candidate_urls?:string[] }
 type ClaimResult = { claim_index:number; verdict:string; explanation:string; model?:string|null; evidence_scores:Record<string,number>; citations:Citation[]; context_findings:(Citation & { dimension:string; observation:string })[] }
 type Result = { id:string; input:Input; stage:string; claims:string[]; claim_results?:ClaimResult[]; providers:Provider[]; evidence:Evidence[]; assessment:string; explanation:string; citations?:Citation[]; model?:string; extractor?:string; context_findings?: (Citation & { dimension:string; observation:string })[] }
 type Mode = 'text'|'image'|'video'|'url'
@@ -22,6 +22,7 @@ function App() {
   const [mode,setMode]=useState<Mode>('text')
   const [text,setText]=useState(''), [region,setRegion]=useState(''), [date,setDate]=useState(''), [source,setSource]=useState(''), [urls,setUrls]=useState('')
   const [r,setR]=useState<Result|null>(null), [id,setId]=useState(''), [tab,setTab]=useState('investigate'), [history,setHistory]=useState<Result[]>([])
+  const [language,setLanguage]=useState("")
   const [error,setError]=useState(''), [busy,setBusy]=useState(false)
   useEffect(()=>{
     if(!id)return
@@ -37,7 +38,7 @@ function App() {
   async function submit(e:React.FormEvent) {
     e.preventDefault();setBusy(true);setR(null);setError('')
     try{
-      const accepted=await createText({input_type:'text',content:text,context:{region,date,source},candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})
+      const accepted=await createText({input_type:'text',content:text,context:{region,date,source,language},candidate_urls:urls.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,2)})
       setId(accepted.investigation_id)
       requestAnimationFrame(()=>document.getElementById('report')?.scrollIntoView({behavior:'smooth',block:'start'}))
     }catch{setError('Could not start investigation. Check the local API.');setBusy(false)}
@@ -52,7 +53,7 @@ function App() {
     }
   }
   function review(value:string,url?:string){setText(value);if(url)setSource(url.slice(0,200));setMode('text');window.scrollTo({top:0,behavior:'smooth'})}
-  function openHistory(x:Result){setId('');setBusy(false);setR(x);setText(x.input.text);setRegion(x.input.region);setDate(x.input.date);setSource(x.input.source);setUrls(x.input.candidate_urls?.join('\n')||'');setMode('text');setTab('investigate')}
+  function openHistory(x:Result){setId('');setBusy(false);setR(x);setText(x.input.text);setRegion(x.input.region);setDate(x.input.date);setSource(x.input.source);setLanguage(x.input.language || '');setUrls(x.input.candidate_urls?.join('\n')||'');setMode('text');setTab('investigate')}
 
   return <div className="shell">
     <aside>
@@ -73,13 +74,14 @@ function App() {
           <h2>New investigation</h2><p className="sub">Start with a factual claim. Additional context helps narrow discovery.</p>
           <label>Claim or message<textarea required minLength={3} maxLength={1500} value={text} onChange={e=>setText(e.target.value)} placeholder="e.g. Chandrayaan-3 landed on the Moon in August 2023." /></label>
           <div className="fields">
+            <label>Search language<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="">Auto</option><option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option></select></label>
             <label>Region<input value={region} onChange={e=>setRegion(e.target.value)} placeholder="India" maxLength={100}/></label>
             <label>Claim date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
             <label>Original source<input value={source} onChange={e=>setSource(e.target.value)} placeholder="Optional context" maxLength={200}/></label>
           </div>
           <label>Candidate article URLs (optional · up to 2 HTTPS URLs)<textarea rows={2} value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs, one per line"/></label>
           <div className="action"><small>Search submits public claim terms to free providers. Avoid private details.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div>
-        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={review}/>:<VideoLab useText={review}/>}
+        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={(value, ocrLanguage) => { setLanguage(ocrLanguage); review(value) }}/>:<VideoLab useText={review}/>}
         {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
       </>:tab==='history'?<>
         <div className="hero"><span className="eyebrow"><History size={15}/> LOCAL ARCHIVE</span><h1>Investigation history</h1><p>Saved on this device in SQLite.</p></div>

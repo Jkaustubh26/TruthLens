@@ -17,10 +17,13 @@ async def _image(request:Request):
         payload=json.loads(data)
         if not isinstance(payload,dict) or not isinstance(payload.get("image"),str) or (payload.get("candidate") is not None and not isinstance(payload["candidate"],str)):
             raise ValueError()
+        language = payload.get("language", "en")
+        if language not in ("en", "hi", "mr"):
+            raise ValueError()
     except (ValueError,TypeError): raise HTTPException(422,"Invalid image payload")
     proc=await asyncio.create_subprocess_exec(sys.executable,"-m","app.media_worker",cwd=str(Path(__file__).resolve().parents[1]),stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
     try:
-        stdout,_=await asyncio.wait_for(proc.communicate(json.dumps({"image":payload["image"],"candidate":payload.get("candidate")}).encode()),20)
+        stdout,_=await asyncio.wait_for(proc.communicate(json.dumps({"image":payload["image"],"candidate":payload.get("candidate"),"language":language}).encode()),20)
     except asyncio.TimeoutError:
         proc.kill(); await proc.wait(); raise HTTPException(408,"Image analysis timed out")
     if proc.returncode!=0: raise HTTPException(422,"Invalid, oversized or unsupported image")
@@ -48,5 +51,3 @@ async def _video(request:Request):
         proc.kill(); await proc.wait(); raise HTTPException(408,"Video analysis timed out")
     if proc.returncode!=0: raise HTTPException(422,"Invalid or unsupported MP4 video")
     return json.loads(stdout)
-
-

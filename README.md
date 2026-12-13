@@ -26,3 +26,13 @@ Reproducible Windows setup: `setup.ps1` installs locked packages, builds the fro
 
 ## Architecture alignment
 HLD and LLD are in docs/HLD.md and docs/LLD.md; mandatory stack remains local React/TS/Vite/Tailwind/shadcn, FastAPI/Pydantic/SQLite/SQLAlchemy, REST/SSE. All four modes reuse the text evidence pipeline via human review of extracted content. No fabricated evidence or fake progress.
+
+## Hindi and Marathi OCR
+Select a search language in a text investigation or leave it on Auto. Auto searches both Hindi and Marathi Wikimedia editions when the query uses Devanagari. Select the OCR language separately in Image Investigation. To add the optional Hindi and Marathi packs to an existing Tesseract installation, run these commands from the repo root:
+```powershell
+New-Item -ItemType Directory -Force .tools\tessdata | Out-Null
+foreach ($code in 'hin','mar') {
+    Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$code.traineddata" -OutFile ".tools\tessdata\$code.traineddata"
+}
+```
+The packs stay local. English uses the installed Tesseract data when there is no English pack in the project directory.

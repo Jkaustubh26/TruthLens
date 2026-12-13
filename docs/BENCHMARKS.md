@@ -34,3 +34,19 @@ Versioned /api/v1 full actual Uvicorn smoke: React UI HTTP 200, POST 202, nine p
 ## Day 1 — 13 Dec 2026
 Live discovery for “Chandrayaan 3 Moon landing” returned 13 unique leads in 7.465 seconds. Wikimedia returned eight in 1.054 seconds. Crossref returned five DOI leads in 0.946 seconds. BBC RSS returned zero in 0.060 seconds. GDELT timed out after 4.255 seconds. This probe measures discovery coverage only.
 A live two-claim investigation about the Chandrayaan-3 landing and the Webb telescope launch completed in 30.12 seconds. Qwen3 4B extracted both claims, the pipeline stored 13 leads per claim, and both verdicts were unresolved with zero citations. The run used automatic discovery without candidate URLs.
+
+## Multilingual and image validation — 13 Dec 2026
+
+Live queries about Chandrayaan-3 produced the following discovery results.
+
+| Search language | Unique leads | Article bodies | Elapsed |
+|---|---:|---:|---:|
+| English | 13 | 2 | 7.490 s |
+| Hindi | 13 | 2 | 6.981 s |
+| Marathi | 4 | 2 | 6.831 s |
+
+Hindi Wikimedia returned eight leads and Marathi Wikimedia returned four. English Wikimedia returned eight for the English query and zero for both Devanagari queries. GDELT was unavailable for all three. These probes measure discovery coverage.
+
+Local Tesseract read one rendered line exactly in each of English, Hindi and Marathi after trimming trailing whitespace. The Hindi and Marathi fixtures used the Windows Mangal font and the local tessdata_fast 4.1.0 packs. These were clean text fixtures.
+
+Real-image matching used local Windows wallpapers. Three centered, unscaled crops yielded 107, 82 and 673 geometric inliers against their originals. Four other wallpaper crops with resizing yielded zero inliers. The four unrelated controls in that latter set also yielded zero. In one such pair pHash distance was 32 for the true crop and 16 for an unrelated image, illustrating why pHash alone is weak for cropped content. These small probes do not establish a decision threshold or accuracy.

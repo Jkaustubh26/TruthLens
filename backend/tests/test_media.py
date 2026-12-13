@@ -29,5 +29,6 @@ def test_api_image():
         result=client.post("/api/media/image",json={"image":fixture_image(),"candidate":fixture_image()})
         assert result.status_code==200,result.text
         assert result.json()["comparison"]["phash_distance_63_bits"]==0
+        assert result.json()["comparison"]["identical_bytes"] is True
         assert client.post("/api/media/image",json={"image":"bad"}).status_code==422
-
+        assert client.post("/api/media/image",json={"image":fixture_image(),"language":"eng+osd"}).status_code==422

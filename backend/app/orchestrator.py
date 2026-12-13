@@ -43,7 +43,7 @@ class InvestigationOrchestrator:
                     data["providers"].append({**status, "claim_index": index})
                     save()
 
-                found, _ = discover(query, progress)
+                found, _ = discover(query, progress, language=data["input"].get("language", ""))
                 items.extend(found)
                 claim_urls.append({canonical_url(item["url"]) for item in found})
 

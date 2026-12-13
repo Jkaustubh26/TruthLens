@@ -26,17 +26,23 @@ def read(client, url, params=None):
                 raise ValueError("Response exceeded limit")
         return bytes(data)
 
-def wiki(client, query):
+WIKI_EDITIONS = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
+
+def wiki(client, query, language="en"):
+    if language not in WIKI_EDITIONS:
+        raise ValueError("Unsupported Wikimedia edition")
+    base = f"https://{language}.wikipedia.org"
+    provider = "Wikimedia" if language == "en" else f"Wikimedia ({WIKI_EDITIONS[language]})"
     import json
-    data = json.loads(read(client, "https://en.wikipedia.org/w/api.php", {"action":"query","list":"search","srsearch":query,"srlimit":8,"format":"json","utf8":1}))
-    items=[{"title":x["title"],"url":f'https://en.wikipedia.org/?curid={int(x["pageid"])}',"excerpt":html.unescape(re.sub(r"<[^>]*>", "", x.get("snippet",""))),"provider":"Wikimedia","date":None,"kind":"search snippet"} for x in data["query"]["search"]]
+    data = json.loads(read(client, base + "/w/api.php", {"action":"query","list":"search","srsearch":query,"srlimit":8,"format":"json","utf8":1}))
+    items=[{"title":x["title"],"url":f'{base}/?curid={int(x["pageid"])}',"excerpt":html.unescape(re.sub(r"<[^>]*>", "", x.get("snippet",""))),"provider":provider,"date":None,"kind":"search snippet"} for x in data["query"]["search"]]
     ids=[str(x["pageid"]) for x in data["query"]["search"][:2]]
     if ids:
         try:
-            pages=json.loads(read(client,"https://en.wikipedia.org/w/api.php",{"action":"query","prop":"extracts|info","pageids":"|".join(ids),"exintro":1,"explaintext":1,"exlimit":2,"inprop":"url","format":"json"}))["query"]["pages"]
+            pages=json.loads(read(client,base + "/w/api.php",{"action":"query","prop":"extracts|info","pageids":"|".join(ids),"exintro":1,"explaintext":1,"exlimit":2,"inprop":"url","format":"json"}))["query"]["pages"]
             for page_id,p in pages.items():
                 if p.get("extract"):
-                    url=p.get("fullurl",f"https://en.wikipedia.org/?curid={page_id}")
+                    url=p.get("fullurl",f"{base}/?curid={page_id}")
                     # Replace the snippet with the actual extract, a secondary-source article body.
                     for item in items:
                         if item["url"].endswith("curid="+page_id):
@@ -83,10 +89,24 @@ def crossref(client, query):
     return results
 
 PROVIDERS = [FunctionProvider("Wikimedia",wiki),FunctionProvider("GDELT",gdelt),FunctionProvider("BBC RSS",rss), FunctionProvider("Crossref",crossref)]
-def discover(query, progress=lambda *_:None):
+def localized_wikis(query, language):
+    selected = (language or "").lower().split("-", 1)[0]
+    if selected in {"hi", "mr"}:
+        editions = [selected]
+    elif selected in {"", "auto"} and re.search(r"[\u0900-\u097f]", query):
+        # Both languages use Devanagari and script alone cannot distinguish them.
+        editions = ["hi", "mr"]
+    else:
+        editions = []
+    return [FunctionProvider(f"Wikimedia ({WIKI_EDITIONS[code]})",
+                             lambda client, value, edition=code: wiki(client, value, edition))
+            for code in editions]
+
+
+def discover(query, progress=lambda *_:None, *, language=""):
     evidence, statuses = [], []
     with httpx.Client(timeout=httpx.Timeout(8,connect=4),follow_redirects=False,trust_env=False,headers=HEADERS) as client:
-        for provider in PROVIDERS:
+        for provider in [*localized_wikis(query, language), *PROVIDERS]:
             name=provider.name
             start=time.perf_counter()
             try:

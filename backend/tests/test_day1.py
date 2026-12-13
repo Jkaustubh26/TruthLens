@@ -37,7 +37,7 @@ def test_multi_claim_results_preserve_scope_and_persist(tmp_path, monkeypatch):
     repo.initialize()
     queries = []
 
-    def discover(query, progress):
+    def discover(query, progress, *, language=""):
         index = len(queries)
         queries.append(query)
         progress("Fixture", {"provider": "Fixture", "state": "ok", "count": 2, "elapsed_ms": 1})
@@ -70,3 +70,21 @@ def test_multi_claim_results_preserve_scope_and_persist(tmp_path, monkeypatch):
     with Session(repo.engine) as session:
         assert len(session.scalars(select(Verdict)).all()) == 2
         assert len(session.scalars(select(ClaimEvidence)).all()) == 4
+
+def test_localized_wiki_editions_and_independence(monkeypatch):
+    from app import retrieval
+    commands = []
+    def response(_client, url, params):
+        commands.append(url)
+        if params.get("list") == "search":
+            return b'{"query":{"search":[{"title":"Sample","pageid":42,"snippet":"source text"}]}}'
+        return b'{"query":{"pages":{}}}'
+    monkeypatch.setattr(retrieval, "read", response)
+    providers = retrieval.localized_wikis("चंद्रयान", "")
+    results = [item for provider in providers for item in provider.search(None, "चंद्रयान")]
+    assert {item["url"] for item in results} == {
+        "https://hi.wikipedia.org/?curid=42", "https://mr.wikipedia.org/?curid=42"}
+    assert len({item["dependency_group"] for item in rank("चंद्रयान", results)}) == 1
+    assert len(retrieval.localized_wikis("चंद्रयान", "mr-IN")) == 1
+    assert retrieval.localized_wikis("चंद्रयान", "en") == []
+    assert retrieval.localized_wikis("चंद्रयान", "attacker.example") == []

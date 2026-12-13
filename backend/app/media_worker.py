@@ -43,28 +43,45 @@ def compare(a,b):
             dst=np.float32([kb[m.trainIdx].pt for m in good]).reshape(-1,1,2)
             _,mask=cv2.findHomography(src,dst,cv2.RANSAC,5.0,maxIters=1000)
             if mask is not None: inliers=int(mask.sum())
-    return {"phash_distance_63_bits":hamming,"sift_good_matches":len(good),"ransac_inliers":inliers,"note":"Visual similarity is not proof of provenance or context."}
-def ocr(array):
+    if min(len(ka), len(kb)) < 4:
+        note = "Too few features for geometric comparison. This can happen with smooth or blurred images."
+    elif inliers < 4:
+        note = "No geometric match was established for this pair."
+    else:
+        note = "Geometric alignment was found. Confirm provenance and context with source evidence."
+    return {"phash_distance_63_bits": hamming, "sift_good_matches": len(good),
+            "ransac_inliers": inliers, "source_keypoints": len(ka),
+            "candidate_keypoints": len(kb), "note": note}
+OCR_LANGUAGES = {"en": "eng", "hi": "hin", "mr": "mar"}
+
+def ocr(array, language="en"):
+    code = OCR_LANGUAGES[language]
     executable=shutil.which("tesseract")
     if not executable: return {"state":"unavailable","text":"","note":"Tesseract not found on PATH"}
+    args = [executable]
+    packs = Path(__file__).resolve().parents[2] / ".tools" / "tessdata"
+    if (packs / f"{code}.traineddata").is_file():
+        args += ["--tessdata-dir", str(packs)]
     with tempfile.TemporaryDirectory() as tmp:
         filename=Path(tmp)/"image.png"
         Image.fromarray(array).save(filename)
         try:
-            result=subprocess.run([executable,str(filename),"stdout","-l","eng"],capture_output=True,timeout=8)
-            return {"state":"ok" if result.returncode==0 else "unavailable","text":result.stdout.decode("utf-8",errors="replace")[:1500]}
+            result=subprocess.run([*args, str(filename), "stdout", "-l", code], capture_output=True, timeout=8)
+            if result.returncode != 0:
+                return {"state": "unavailable", "text": "", "note": f"Tesseract could not load or use the {code} language data."}
+            return {"state": "ok", "text": result.stdout.decode("utf-8", errors="replace")[:1500]}
         except subprocess.TimeoutExpired: return {"state":"timeout","text":""}
 def analyze(payload):
     a,metadata=decode(payload["image"])
-    result={"metadata":metadata,"ocr":ocr(a),"comparison":None}
+    result={"metadata":metadata,"ocr":ocr(a, payload.get("language", "en")),"comparison":None}
     if payload.get("candidate"):
         b,second=decode(payload["candidate"])
         result["candidate_metadata"]=second
-        result["comparison"]=compare(a,b)
+        result["comparison"] = compare(a, b)
+        result["comparison"]["identical_bytes"] = metadata["sha256"] == second["sha256"]
     return result
 if __name__=="__main__":
     try: print(json.dumps(analyze(json.load(sys.stdin)),ensure_ascii=True))
     except Exception:
         print(json.dumps({"error":"Invalid, oversized or unsupported image"}))
         sys.exit(1)
-
