@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Search, ShieldCheck, History, FlaskConical, ArrowUpRight, Globe, Layers, LoaderCircle, AlertTriangle, MessageSquareText, Image, Video, Link2, CheckCircle2 } from 'lucide-react'
 import { Button } from './ui/button'
 import { ImageLab } from './ImageLab'
-import { VideoLab } from './VideoLab'
+import { VideoLab, VideoResults, type VideoResult } from './VideoLab'
 import { UrlLab } from './UrlLab'
 import './style.css'
 import {API,createText,apiJson} from './services/api'
@@ -22,6 +22,7 @@ function App() {
   const [mode,setMode]=useState<Mode>('text')
   const [text,setText]=useState(''), [region,setRegion]=useState(''), [date,setDate]=useState(''), [source,setSource]=useState(''), [urls,setUrls]=useState('')
   const [r,setR]=useState<Result|null>(null), [id,setId]=useState(''), [tab,setTab]=useState('investigate'), [history,setHistory]=useState<Result[]>([])
+  const [videoResult,setVideoResult]=useState<VideoResult|null>(null)
   const [language,setLanguage]=useState("")
   const [error,setError]=useState(''), [busy,setBusy]=useState(false)
   useEffect(()=>{
@@ -81,14 +82,24 @@ function App() {
           </div>
           <label>Candidate article URLs (optional · up to 2 HTTPS URLs)<textarea rows={2} value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs, one per line"/></label>
           <div className="action"><small>Search submits public claim terms to free providers. Avoid private details.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div>
-        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={(value, ocrLanguage) => { setLanguage(ocrLanguage); review(value) }}/>:<VideoLab useText={review}/>}
+        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={(value, ocrLanguage) => { setLanguage(ocrLanguage); review(value) }}/>:<VideoLab result={videoResult} onResult={setVideoResult} useText={review} openResearch={()=>navigate("lab")}/>}
         {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
       </>:tab==='history'?<>
         <div className="hero"><span className="eyebrow"><History size={15}/> LOCAL ARCHIVE</span><h1>Investigation history</h1><p>Saved on this device in SQLite.</p></div>
         {history.length===0&&<p className="panel">No saved investigations.</p>}
         {history.map(x=><button className="history panel" key={x.id} onClick={()=>openHistory(x)}><span>{x.input.text}</span><span>{x.stage} · {x.evidence.length} leads <ArrowUpRight size={16}/></span></button>)}
       </>:<>
-        <div className="hero"><span className="eyebrow"><FlaskConical size={15}/> EXPERIMENTS & MEASUREMENT</span><h1>Research Lab</h1><p>Observed retrieval timings and evidence volumes from actual saved investigations.</p></div>
+        <div className="hero"><span className="eyebrow"><FlaskConical size={15}/> EXPERIMENTS & MEASUREMENT</span><h1>Research Lab</h1><p>Review retrieval activity and measurements from your latest video analysis.</p></div>
+        {videoResult && <section className="panel">
+          <h2>Latest video analysis</h2>
+          <p className="sub">Available for this browser session.</p>
+          <ul>
+            <li>Clip size · {videoResult.metrics.clip_bytes.toLocaleString()} bytes</li>
+            <li>Frame extraction · {videoResult.metrics.frame_extraction_ms} ms</li>
+            <li>Audio analysis · {videoResult.metrics.audio_analysis_ms} ms</li>
+          </ul>
+          <VideoResults result={videoResult} useText={value=>{setTab('investigate');review(value)}}/>
+        </section>}
         {history.length?<section className="panel"><h2>Latest investigation metrics</h2><p className="sub">{history[0].input.text}</p><ProviderChart providers={history[0].providers}/><p className="sub">No accuracy estimate is inferred from these timings.</p></section>:<div className="panel">Run an investigation to collect real provider timings.</div>}
       </>}
       <footer>TruthLens surfaces evidence; it does not guarantee factual correctness.</footer>

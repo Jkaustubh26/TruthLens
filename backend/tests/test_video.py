@@ -11,7 +11,8 @@ def test_video_fixture(tmp_path):
     with TestClient(app,base_url="http://127.0.0.1:8000") as client:
         response=client.post("/api/media/video",json={"video":encoded})
         assert response.status_code==200,response.text
-        assert response.json()["frames"]
+        frames = response.json()["frames"]
+        assert [frame["timestamp_seconds"] for frame in frames] == [0.0, 5.0]
+        assert response.json()["metrics"]["clip_bytes"] == path.stat().st_size
         assert all(f["thumbnail"].startswith("data:image/png;base64,") for f in response.json()["frames"])
         assert client.post("/api/media/video",json={"video":"bad"}).status_code==422
-
