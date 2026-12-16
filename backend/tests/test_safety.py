@@ -80,3 +80,85 @@ def test_timeline_span_retains_heading_date():
     spans = build_spans("Neil Armstrong first stepped on the Moon in 1972.", evidence)
     assert any("July 20, 1969" in span["quote"] and "first steps" in span["quote"] for span in spans)
     assert all(span["quote"] in excerpt for span in spans)
+
+@pytest.mark.parametrize("status,may_fetch", [(404, True), (410, True), (302, False), (403, False), (429, False), (503, False)])
+def test_article_import_only_treats_missing_robots_as_absent(monkeypatch, status, may_fetch):
+    import ipaddress
+    from urllib.parse import urlsplit
+    import httpx
+    from app import url_import
+
+    url = "https://example.org/article"
+    paths = []
+    def respond(request):
+        assert request.url.host == "93.184.216.34"
+        assert request.headers["Host"] == "example.org"
+        assert request.extensions["sni_hostname"] == "example.org"
+        paths.append(request.url.path)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(status, headers={"location": "https://example.org/elsewhere"})
+        return httpx.Response(200, headers={"content-type": "text/html"}, text="<p>Article body</p>")
+
+    client = httpx.Client(transport=httpx.MockTransport(respond), follow_redirects=False)
+    monkeypatch.setattr(url_import, "resolve_public", lambda _: (
+        urlsplit(url), "example.org", ipaddress.ip_address("93.184.216.34"),
+    ))
+    monkeypatch.setattr(url_import.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(url_import.trafilatura, "extract", lambda *_, **__: "Article body")
+    if may_fetch:
+        assert url_import.import_article(url) == "Article body"
+        assert paths == ["/robots.txt", "/article"]
+    else:
+        with pytest.raises(httpx.HTTPStatusError):
+            url_import.import_article(url)
+        assert paths == ["/robots.txt"]
+
+
+def test_event_quote_keeps_day_first_press_release_date():
+    from app.assessment import build_spans
+    excerpt = (
+        "22 JAN 2024 4:07PM by Publisher\n"
+        "The ceremony took place today in the newly built temple in Ayodhya."
+    )
+    evidence = [{
+        "id": "release", "kind": "article body", "excerpt": excerpt,
+        "dependency_group": "publisher", "title": "Official release",
+    }]
+    spans = build_spans("Temple ceremony in Ayodhya on January 22, 2024", evidence)
+    assert any(span["quote"] == excerpt for span in spans)
+
+@pytest.mark.parametrize("day,expected", [(23, "supported"), (24, "insufficient")])
+def test_support_requires_exact_calendar_date(day, expected):
+    from app.assessment import Assessment, Citation
+    from app.context_guard import guard_precision
+
+    assessment = Assessment(verdict="supported", explanation="fixture", citations=[
+        Citation(evidence_id="a", quote="The lander touched down on 23 August 2023."),
+        Citation(evidence_id="b", quote="The lunar craft landed on Aug. 23, 2023."),
+    ])
+    result = guard_precision(f"The lander touched down on August {day}, 2023.", assessment)
+    assert result.verdict == expected
+
+def test_total_halt_gate_allows_relevant_work_without_repeating_alleged_cause():
+    from app.assessment import sufficient_spans
+    claim = "All construction on the city rail project was halted throughout April 2026 due to lack of funding."
+    spans = [
+        {"source_group": "one", "quote": "The city rail project installed track in April 2026."},
+        {"source_group": "two", "quote": "Construction on the city rail project continued in April 2026."},
+    ]
+    assert sufficient_spans(claim, spans)
+    assert not sufficient_spans(claim, [spans[0], {
+        "source_group": "unrelated", "quote": "A concert was held in April 2026.",
+    }])
+
+@pytest.mark.parametrize("direction,expected", [("shortened", "supported"), ("increased", "insufficient")])
+def test_direction_of_duration_change_must_match_citation(direction, expected):
+    from app.assessment import Assessment, Citation
+    from app.context_guard import guard_precision
+
+    assessment = Assessment(verdict="supported", explanation="fixture", citations=[
+        Citation(evidence_id="a", quote="The spacecraft impact shortened the orbital period by 32 minutes."),
+        Citation(evidence_id="b", quote="The target asteroid was struck by the spacecraft in September."),
+    ])
+    result = guard_precision(f"The impact {direction} the orbital period by about 33 minutes.", assessment)
+    assert result.verdict == expected

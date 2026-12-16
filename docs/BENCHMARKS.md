@@ -56,3 +56,18 @@ A six-second, 10 fps synthetic MP4 exercised the video endpoint and returned fra
 
 ## Apollo 11 demo rehearsal
 The public NASA archival excerpt is 482,962 bytes after trimming and converting it to MP4. The successful HTTP rehearsal sampled frames at 0, 5, and 10 seconds and returned three English transcript segments through 12 seconds. Frame extraction took 395 ms and audio analysis took 1,453 ms. Radio audio produced substantial transcription errors and needs review. The deliberate 1972 caption was assessed separately from that transcript. The report returned 16 leads and an unresolved verdict with four exact excerpts mentioning 1969 across NASA and Smithsonian source groups. GDELT timed out. The first rehearsal incorrectly supported the caption, which prompted the year guard and timeline-span changes. The final acceptance check requires a non-supporting verdict and validated dated excerpts from two groups.
+
+## Assisted official-source check — 16 December 2026
+
+Run with .venv/Scripts/python.exe backend/official_source_benchmark.py. The runner submits claims through the FastAPI report workflow with real public retrieval and local Ollama, uses a temporary SQLite history, and checks that returned citation text is a verbatim substring of the retrieved excerpt. The cases use manually researched candidate URLs. This small, selected exercise measures behavior on these claims. It does not estimate general accuracy or establish underlying reporting independence.
+
+- Both Ram Mandir phrasings returned supported and cited PIB. The paraphrase also cited The Indian Express.
+- The actual Chandrayaan-3 date returned supported. The 2024 landing claim returned contradicted. Both cited ISRO and NASA. The exact-south-pole claim returned contradicted, where the reference label was mixed because the landing and date were correct.
+- The NHSRCL article returned 404 and the original rail pairing abstained. After adjusting the topical gate, the Ministry of Railways release and the Ahmedabad Mirror article yielded contradicted for the claimed total April halt. The cited passages document April beam work, and their ultimate reporting independence was not verified.
+- The Mumbai Traffic Police notice index imported successfully. The whole-highway shutdown claim remained unverified. The available notice index did not establish the full claim.
+- The Apollo date pair returned contradicted for 1972 and supported for 1969. Earlier runs sometimes abstained on the correct date.
+- A wider DART probe exposed false support for an increase using a quote that described a decrease. A duration-direction guard was added and covered by focused tests. See the follow-up measurements below.
+
+The follow-up DART run supported the approximately 33-minute decrease in 23.2 seconds and abstained on the reversed increase in 18.8 seconds. The decrease cited NASA and Wikipedia. The reversed claim retained retrieved passages for review, without a supported verdict.
+
+Final test.ps1 run passed 46 backend tests in 4.17 seconds with two dependency warnings, and Vite built in 2.96 seconds.

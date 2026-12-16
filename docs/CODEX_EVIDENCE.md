@@ -35,3 +35,7 @@ Added a reproducible archive-to-report runner and presentation steps. The first 
 ## Verdict wording follow-up — 16 December 2026
 
 The live rehearsal showed that an unresolved verdict could be read as a refutation. Updated report labels to say whether sources supported, contradicted, or only partly backed a claim, or whether the app could not verify it. Added an explanation when a supplied page failed to import and labeled the lead score as search relevance. The evidence acceptance policy was unchanged. The final test.ps1 run passed 34 backend tests in 15.48 seconds with two dependency warnings. Vite built in 3.35 seconds. Development agent reasoning settings were not recorded.
+
+## Official-source reliability follow-up — 16 December 2026
+
+Diagnosed live robots responses and repaired the bounded candidate importer. Added event-date context to evidence selection, precise date and duration support checks, and a topical gate that allows dated counterexamples to total-halt claims. Ran the assisted request-to-report benchmark with original claims, paraphrases, misleading qualifiers, a time-sensitive road claim, and a new numeric direction pair. The first broader run exposed false DART support. After the fix, the true decrease returned supported and the reversed increase returned insufficient. See BENCHMARKS for successful and unresolved cases. Final test.ps1 passed 46 backend tests and the TypeScript/Vite production build. Development agent reasoning settings were not recorded.
