@@ -114,13 +114,14 @@ function ProviderChart({providers}:{providers:Provider[]}){
 function Report({r}:{r:Result}){
   const steps=['queued','extracting','retrieving','assessing','complete']
   const index=steps.indexOf(r.stage)
+  const verdictLabels: Readonly<Record<string, string>> = { supported: 'Supported by sources', contradicted: 'Contradicted by sources', mixed: 'Partly accurate', insufficient: 'Could not verify' }
   const groups=new Set(r.evidence.map(e=>e.dependency_group)).size
   const citation=(c:Citation)=><a className="source-link" href={r.evidence.find(x=>x.id===c.evidence_id)?.url} target="_blank" rel="noopener noreferrer">Source <ArrowUpRight size={12}/></a>
   return <section className="report">
     <div className="panel">
       <div className="row"><h2>Investigation report</h2><span className="badge">{r.stage}</span></div>
       <div className="steps">{steps.map((stage,i)=><div key={stage} className={i<=index?'done':''}>{i<index||r.stage==='complete'?<CheckCircle2 size={16}/>:<span className="stepnumber">{i+1}</span>}{stage}</div>)}</div>
-      <div className="notice"><AlertTriangle size={19}/><div><strong>{r.assessment}</strong><p>{r.explanation||'Waiting for retrieval and ranking.'}</p>{r.model&&<small>Local model: {r.model}</small>}</div></div>
+      <div className="notice"><AlertTriangle size={19}/><div><strong>{r.stage === 'complete' && r.claim_results?.length === 1 ? verdictLabels[r.claim_results[0].verdict] ?? r.assessment : r.assessment}</strong><p>{r.explanation||'Waiting for retrieval and ranking.'}</p>{r.model&&<small>Local model: {r.model}</small>}</div></div>
       {!r.claim_results?.length && r.citations?.map((c,i)=><blockquote key={i} className="claim">“{c.quote}” {citation(c)}</blockquote>)}
       {!r.claim_results?.length&&r.context_findings&&r.context_findings.length>0&&<><h3>Provisional context findings</h3>{r.context_findings.map((c,i)=><div className="claim" key={i}><strong>{c.dimension.replaceAll('_',' ')}</strong><p>{c.observation}</p><blockquote>“{c.quote}” {citation(c)}</blockquote></div>)}</>}
       <h3>Claims and verdicts</h3>
@@ -128,7 +129,7 @@ function Report({r}:{r:Result}){
       {r.claims.map((claim, index) => {
         const result = r.claim_results?.find(item => item.claim_index === index)
         return <div key={index} className="claim">
-          <div className="row"><strong>{claim}</strong>{result && <span className="badge">{result.verdict === 'insufficient' ? 'Unresolved' : 'Provisional: ' + result.verdict}</span>}</div>
+          <div className="row"><strong>{claim}</strong>{result && <span className="badge">{verdictLabels[result.verdict] ?? result.verdict}</span>}</div>
           {result && <><p>{result.explanation}</p>
             {result.model && <small>Local model {result.model}</small>}
             <details>
@@ -151,7 +152,7 @@ function Report({r}:{r:Result}){
     <div className="row"><h2>Evidence leads</h2><span className="badge">{r.evidence.length} unique · {groups} heuristic groups</span></div>
     {r.evidence.length===0&&<p className="panel">No leads returned yet. Provider failure or an empty search is not evidence against a claim.</p>}
     {r.evidence.map(e=><article className="panel evidence" key={e.id}>
-      <div className="row"><span className="badge">{e.provider} · {e.kind}</span><span className="sub">Relevance {Math.round(e.relevance*100)}%</span></div>
+      <div className="row"><span className="badge">{e.provider} · {e.kind}</span><span className="sub">Search relevance {Math.round(e.relevance*100)}%</span></div>
       <a href={e.url} target="_blank" rel="noopener noreferrer">{e.title}<ArrowUpRight size={16}/></a>
       <p>{e.excerpt?e.excerpt.slice(0,360)+(e.excerpt.length>360?'…':''):'Headline only — article content not retrieved.'}</p>
       {e.excerpt.length>360&&<details><summary>Show retrieved article text</summary><p className="article-text">{e.excerpt}</p></details>}

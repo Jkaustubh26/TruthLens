@@ -48,6 +48,7 @@ class InvestigationOrchestrator:
                 claim_urls.append({canonical_url(item["url"]) for item in found})
 
             candidate_urls = set()
+            failed_candidate_count = 0
             for url in data["input"].get("candidate_urls", []):
                 start = time.perf_counter()
                 try:
@@ -57,6 +58,7 @@ class InvestigationOrchestrator:
                     candidate_urls.add(canonical_url(url))
                     status = {"provider": "User URL", "state": "ok", "count": 1}
                 except Exception as exc:
+                    failed_candidate_count += 1
                     status = {"provider": "User URL", "state": "unavailable",
                               "count": 0, "error": type(exc).__name__}
                 status["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
@@ -77,7 +79,7 @@ class InvestigationOrchestrator:
                 result = {
                     "claim_index": index,
                     "verdict": "insufficient",
-                    "explanation": "No grounded assessment was accepted for this claim.",
+                    "explanation": "TruthLens could not determine whether this claim is true or false from the sources it assessed.",
                     "evidence_scores": {item["id"]: item["relevance"] for item in evidence},
                 }
                 model_result = local_assess(claim, evidence, context)
@@ -88,6 +90,8 @@ class InvestigationOrchestrator:
                         result["explanation"] = "Provisional local assessment with validated citations."
                     if assessment.guard_note:
                         result["explanation"] += " " + assessment.guard_note
+                if result["verdict"] == "insufficient" and failed_candidate_count:
+                    result["explanation"] += " One or more supplied pages could not be imported."
                 data["claim_results"].append(result)
                 if len(data["claims"]) > 1:
                     data["assessment"] = f'Assessed {index + 1} of {len(data["claims"])} claims'
@@ -96,7 +100,7 @@ class InvestigationOrchestrator:
             if len(data["claim_results"]) == 1:
                 result = data["claim_results"][0]
                 data.update({key: result[key] for key in ("verdict", "explanation", "model", "citations", "context_findings") if key in result})
-                data["assessment"] = ("Unresolved — insufficient assessed evidence"
+                data["assessment"] = ("Could not verify"
                                       if result["verdict"] == "insufficient"
                                       else "Provisional: " + result["verdict"].capitalize())
             else:

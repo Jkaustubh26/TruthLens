@@ -31,3 +31,7 @@ Added source-relative FFmpeg frame timestamps, bounded Whisper segments, detecte
 
 ## Competition demo rehearsal
 Added a reproducible archive-to-report runner and presentation steps. The first run exposed a false supported verdict for a caption with a wrong year. Added a year substantiation guard, preserved year headings with timeline events, and kept dated choices balanced by source group. The final live run passed the demo checks with an unresolved verdict and four grounded NASA/Smithsonian excerpts. The raw Whisper output remained inaccurate on the noisy recording. Focused safety tests passed 16 cases. Full test.ps1 passed 34 backend tests and built the frontend. Local assessment models used during the rehearsal were Qwen3 4B and 1.7B; development agent reasoning settings were not recorded.
+
+## Verdict wording follow-up — 16 December 2026
+
+The live rehearsal showed that an unresolved verdict could be read as a refutation. Updated report labels to say whether sources supported, contradicted, or only partly backed a claim, or whether the app could not verify it. Added an explanation when a supplied page failed to import and labeled the lead score as search relevance. The evidence acceptance policy was unchanged. The final test.ps1 run passed 34 backend tests in 15.48 seconds with two dependency warnings. Vite built in 3.35 seconds. Development agent reasoning settings were not recorded.
