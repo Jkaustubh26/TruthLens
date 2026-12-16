@@ -43,3 +43,7 @@ Diagnosed live robots responses and repaired the bounded candidate importer. Add
 ## Check a link — 16 December 2026
 
 Implemented article text, YouTube title preview and Instagram manual handoff in one form, with an explicit coverage state and local MP4 fallback. Tested the three real URLs and the browser handoffs. A real local MP4 reached the media endpoint and returned three timestamped frames and a completed transcript. Final test.ps1 passed 56 backend tests in 3.70 seconds with two dependency warnings, then built the production frontend in 2.38 seconds. Development agent reasoning settings were not recorded.
+
+## Parliamentary evidence follow-up
+
+Inspected the saved abstention with a read-only query, added bounded PIB and PRS discovery, and introduced a documented structured check for the Lok Sabha legal ceiling. Replayed the original wording and variants in temporary history, then saved a supported investigation for the corrected wording in the local app. Checked that each quote was a substring of the retrieved evidence. Final test.ps1 passed 66 backend tests in 3.70 seconds with two dependency warnings. The production build passed and Vite reported 2.47 seconds. Development agent reasoning settings were not recorded.

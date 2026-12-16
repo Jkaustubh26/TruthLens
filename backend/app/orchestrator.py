@@ -4,6 +4,7 @@ import time
 
 from .assessment import local_assess
 from .claim_extractor import extract
+from .legislative_assessment import legislative_seat_assess
 from .rank import canonical_url, rank, relevance
 from .retrieval import discover
 from .url_import import import_article
@@ -82,8 +83,11 @@ class InvestigationOrchestrator:
                     "explanation": "TruthLens could not determine whether this claim is true or false from the sources it assessed.",
                     "evidence_scores": {item["id"]: item["relevance"] for item in evidence},
                 }
-                model_result = local_assess(claim, evidence, context)
-                if model_result:
+                record_result = legislative_seat_assess(claim, evidence)
+                model_result = None if record_result else local_assess(claim, evidence, context)
+                if record_result:
+                    result.update(record_result.model_dump(exclude={"guard_note"}))
+                elif model_result:
                     assessment, model = model_result
                     result.update(assessment.model_dump(exclude={"guard_note", "explanation"}), model=model)
                     if assessment.verdict != "insufficient":
@@ -102,6 +106,8 @@ class InvestigationOrchestrator:
                 data.update({key: result[key] for key in ("verdict", "explanation", "model", "citations", "context_findings") if key in result})
                 data["assessment"] = ("Could not verify"
                                       if result["verdict"] == "insufficient"
+                                      else result["verdict"].capitalize()
+                                      if not result.get("model")
                                       else "Provisional: " + result["verdict"].capitalize())
             else:
                 data["assessment"] = f'{len(data["claim_results"])} claim assessments'

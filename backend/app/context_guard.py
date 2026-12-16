@@ -75,6 +75,18 @@ def guard_precision(claim,assessment):
         assessment.verdict = "insufficient"
         assessment.guard_note = "The citations did not substantiate the direction and size of the stated duration change."
         return assessment
+    if re.search(r"\b(?:seats|members)\b", claim, re.IGNORECASE):
+        number = r"([0-9]+(?:,[0-9]{3})*)"
+        range_pattern = rf"\bfrom\s+{number}\s+to\s+{number}\b"
+        stated_ranges = {tuple(value.replace(",", "") for value in pair)
+                         for pair in re.findall(range_pattern, claim, re.IGNORECASE)}
+        cited_ranges = {tuple(value.replace(",", "") for value in pair)
+                        for citation in assessment.citations
+                        for pair in re.findall(range_pattern, citation.quote, re.IGNORECASE)}
+        if stated_ranges - cited_ranges:
+            assessment.verdict = "insufficient"
+            assessment.guard_note = "The citations did not substantiate both figures in the claimed seat change."
+            return assessment
     lower=claim.casefold()
     target=re.search(r"\bexactly\s+(?:at|in|on)\s+(?:the\s+)?([^.!?]+)",lower)
     if target:

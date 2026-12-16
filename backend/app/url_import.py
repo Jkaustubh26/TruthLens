@@ -38,7 +38,7 @@ def pinned_read(client,u,host,ip,path,allowed,*,missing_ok=False):
         return bytes(data)
     finally: response.close()
 
-def import_article(url):
+def read_public_page(url):
     u,host,ip=resolve_public(url)
     with httpx.Client(timeout=httpx.Timeout(8,connect=4),follow_redirects=False,trust_env=False) as client:
         robots_types = ("text/plain", "text/html") if host == "www.pib.gov.in" else ("text/plain",)
@@ -58,8 +58,11 @@ def import_article(url):
                 parser.parse(robots.decode("utf-8", errors="replace").splitlines())
                 if not parser.can_fetch("TruthLens",url):
                     raise ValueError("Robots policy prohibits this fetch")
-        raw=pinned_read(client,u,host,ip,u.path or "/",("text/html","application/xhtml+xml"))
-    article=trafilatura.extract(raw,include_comments=False,include_tables=False)
+        return pinned_read(client,u,host,ip,u.path or "/",("text/html","application/xhtml+xml"))
+
+
+def import_article(url):
+    article=trafilatura.extract(read_public_page(url),include_comments=False,include_tables=False)
     if not article: raise ValueError("No article body extracted")
     return article[:12000]
 

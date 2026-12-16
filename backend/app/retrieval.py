@@ -104,16 +104,25 @@ def localized_wikis(query, language):
 
 
 def discover(query, progress=lambda *_:None, *, language=""):
+    from .legislative import PIB_INDEX, PRS_INDEX, legislative_articles, legislative_query
+
     evidence, statuses = [], []
+    providers = [*localized_wikis(query, language), *PROVIDERS]
+    if legislative_query(query):
+        official = [
+            FunctionProvider("PIB releases", lambda _client, value: legislative_articles(PIB_INDEX, "PIB releases", value)),
+            FunctionProvider("PRS Bill Track", lambda _client, value: legislative_articles(PRS_INDEX, "PRS Bill Track", value)),
+        ]
+        providers = official + providers
     with httpx.Client(timeout=httpx.Timeout(8,connect=4),follow_redirects=False,trust_env=False,headers=HEADERS) as client:
-        for provider in [*localized_wikis(query, language), *PROVIDERS]:
+        for provider in providers:
             name=provider.name
             start=time.perf_counter()
             try:
                 found=[x for x in provider.search(client,query) if safe_link(x["url"]) and x["title"]]
                 evidence.extend(found)
                 status={"provider":name,"state":"ok","count":len(found)}
-            except (httpx.HTTPError,ValueError,KeyError,TypeError,ElementTree.ParseError) as exc:
+            except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,ElementTree.ParseError) as exc:
                 status={"provider":name,"state":"unavailable","count":0,"error":type(exc).__name__}
             status["elapsed_ms"]=round((time.perf_counter()-start)*1000)
             statuses.append(status)

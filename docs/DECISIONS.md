@@ -29,3 +29,9 @@ Retain exact source excerpts alongside their event dates. An exact date asserted
 ## Check a link — 16 December 2026
 
 Added a typed link inspection endpoint while retaining the article-only import API. Public articles reuse the pinned, bounded importer and its robots policy. YouTube uses a fixed oEmbed endpoint with a validated video ID, bounded response, public IP pinning and redirects disabled. The UI displays the title as plain text for preview. Instagram Reels provide a manual handoff because Meta restricts oEmbed metadata to displaying the embed. Neither adapter downloads media, retrieves captions, executes remote HTML, or treats preview metadata as verification evidence. [oEmbed specification](https://oembed.org/docs) · [Instagram oEmbed restrictions](https://developers.facebook.com/documentation/instagram-platform/oembed)
+
+## Parliamentary claim retrieval
+
+Indian parliamentary claims about bills or seat changes can query the public PIB release index and PRS Bill Track. Each adapter picks at most one matching article, checks its URL against a fixed host and path scope, and uses the pinned article importer. PRS reads observe a ten-second interval. This adds coverage for common legislative claims without a general web crawler.
+
+For simple Lok Sabha seat-range claims, the structured check matches a government statement of the cap and assent with the PRS analysis of the old and new limits. It distinguishes the legal ceiling from the actual seat count. Named bill versions, dates, and other qualifiers use the normal assessment path. The model path still requires two heuristic source groups and now requires citation support for explicit seat ranges. The structured path uses verbatim citations and does not infer source independence from publisher names.
