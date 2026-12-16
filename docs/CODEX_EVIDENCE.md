@@ -39,3 +39,7 @@ The live rehearsal showed that an unresolved verdict could be read as a refutati
 ## Official-source reliability follow-up — 16 December 2026
 
 Diagnosed live robots responses and repaired the bounded candidate importer. Added event-date context to evidence selection, precise date and duration support checks, and a topical gate that allows dated counterexamples to total-halt claims. Ran the assisted request-to-report benchmark with original claims, paraphrases, misleading qualifiers, a time-sensitive road claim, and a new numeric direction pair. The first broader run exposed false DART support. After the fix, the true decrease returned supported and the reversed increase returned insufficient. See BENCHMARKS for successful and unresolved cases. Final test.ps1 passed 46 backend tests and the TypeScript/Vite production build. Development agent reasoning settings were not recorded.
+
+## Check a link — 16 December 2026
+
+Implemented article text, YouTube title preview and Instagram manual handoff in one form, with an explicit coverage state and local MP4 fallback. Tested the three real URLs and the browser handoffs. A real local MP4 reached the media endpoint and returned three timestamped frames and a completed transcript. Final test.ps1 passed 56 backend tests in 3.70 seconds with two dependency warnings, then built the production frontend in 2.38 seconds. Development agent reasoning settings were not recorded.

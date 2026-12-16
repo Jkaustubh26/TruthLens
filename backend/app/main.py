@@ -10,10 +10,11 @@ from fastapi.responses import StreamingResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from .database import Repository
 from .orchestrator import InvestigationOrchestrator
-from .schemas import LegacyRequest,CreateInvestigation,Accepted,Snapshot,ImportRequest,ImportResult,EvidenceLead
+from .schemas import LegacyRequest,CreateInvestigation,Accepted,Snapshot,ImportRequest,ImportResult,EvidenceLead,LinkResult
 from .state import TERMINAL
 from .media import router as media_router
 from .url_import import import_article
+from .link_inspection import inspect_link
 
 repo=Repository(Path(__file__).resolve().parents[1]/"truthlens.sqlite3")
 orchestrator=InvestigationOrchestrator(repo)
@@ -31,7 +32,7 @@ async def restrict_local(request:HttpRequest,call_next):
     origin=request.headers.get("origin")
     if origin and origin not in {"http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000","http://127.0.0.1:8000"}:
         return JSONResponse({"detail":"Untrusted origin"},status_code=403)
-    if request.method=="POST" and request.url.path in {"/api/investigations","/api/import","/api/v1/investigations","/api/v1/import"}:
+    if request.method=="POST" and request.url.path in {"/api/investigations","/api/import","/api/v1/investigations","/api/v1/import","/api/v1/links/inspect"}:
         payload=bytearray()
         async for chunk in request.stream():
             payload.extend(chunk)
@@ -59,6 +60,14 @@ def import_url(request:ImportRequest):
         article=import_article(request.url)
         return {"url":request.url,"article":article,"note":"Review extracted text and select a factual claim before searching."}
     except Exception:raise HTTPException(422,"Could not retrieve article under public URL, robots and content restrictions")
+@app.post("/api/v1/links/inspect", response_model=LinkResult)
+def check_link(request: ImportRequest):
+    try:
+        return inspect_link(request.url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @app.get("/api/health")
 @app.get("/api/v1/health")
 def health():return {"status":"ok","mode":"local","uploads":True,"assessment":"local-optional"}

@@ -71,3 +71,7 @@ Run with .venv/Scripts/python.exe backend/official_source_benchmark.py. The runn
 The follow-up DART run supported the approximately 33-minute decrease in 23.2 seconds and abstained on the reversed increase in 18.8 seconds. The decrease cited NASA and Wikipedia. The reversed claim retained retrieved passages for review, without a supported verdict.
 
 Final test.ps1 run passed 46 backend tests in 4.17 seconds with two dependency warnings, and Vite built in 2.96 seconds.
+
+## Check a link smoke test — 16 December 2026
+
+The live local inspection endpoint retrieved 1,356 characters from the ISRO Chandrayaan-3 science-data release in 0.50 seconds and a public title for the YouTube Short 3Y9m9ON3gkI in 0.14 seconds. The documented NASA Earth Instagram Reel CSzbNMyIuzg returned link-only coverage by design. Browser checks showed all three coverage states, transferred the reviewed ISRO claim and original source to the text form, and opened the MP4 upload form from the Reel. A separate upload of the local Apollo 11 excerpt to the real media endpoint returned frames at 0, 5 and 10 seconds and completed local transcription. The clip was independent of the Reel. No claim verdict or transcript accuracy was measured by this smoke test.

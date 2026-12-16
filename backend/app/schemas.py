@@ -103,3 +103,11 @@ class ImportResult(BaseModel):
     url:str
     article:str
     note:str
+
+
+class LinkResult(BaseModel):
+    kind: Literal["article", "youtube", "instagram"]
+    access: Literal["article_text", "title", "link_only", "unavailable"]
+    url: str
+    title: str | None = None
+    text: str | None = None

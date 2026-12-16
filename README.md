@@ -36,3 +36,7 @@ foreach ($code in 'hin','mar') {
 }
 ```
 The packs stay local. English uses the installed Tesseract data when there is no English pack in the project directory.
+
+## Check a link
+
+Open **Investigate → Check a link** and paste a public HTTPS article, YouTube Short or Instagram Reel. TruthLens shows the content it could retrieve. An article can provide text for review. YouTube can provide a public title for preview. For Instagram, open the original Reel and paste a claim, caption or transcript for review. Use **Upload an MP4** to analyze a clip you can provide. Reviewing a link does not verify the claim or analyze the social video itself.

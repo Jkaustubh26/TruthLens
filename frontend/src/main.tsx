@@ -15,14 +15,16 @@ type Input = { text:string; region:string; date:string; source:string; language?
 type ClaimResult = { claim_index:number; verdict:string; explanation:string; model?:string|null; evidence_scores:Record<string,number>; citations:Citation[]; context_findings:(Citation & { dimension:string; observation:string })[] }
 type Result = { id:string; input:Input; stage:string; claims:string[]; claim_results?:ClaimResult[]; providers:Provider[]; evidence:Evidence[]; assessment:string; explanation:string; citations?:Citation[]; model?:string; extractor?:string; context_findings?: (Citation & { dimension:string; observation:string })[] }
 type Mode = 'text'|'image'|'video'|'url'
-const modes = [{id:'text',label:'Text',icon:MessageSquareText},{id:'image',label:'Image',icon:Image},{id:'video',label:'Video',icon:Video},{id:'url',label:'Article URL',icon:Link2}] as const
+const modes = [{id:'text',label:'Text',icon:MessageSquareText},{id:'image',label:'Image',icon:Image},{id:'video',label:'Video',icon:Video},{id:'url',label:'Check a link',icon:Link2}] as const
 const navigation = [{id:'investigate',label:'Investigate',icon:Search},{id:'history',label:'History',icon:History},{id:'lab',label:'Research Lab',icon:FlaskConical}]
 
 function App() {
   const [mode,setMode]=useState<Mode>('text')
   const [text,setText]=useState(''), [region,setRegion]=useState(''), [date,setDate]=useState(''), [source,setSource]=useState(''), [urls,setUrls]=useState('')
   const [r,setR]=useState<Result|null>(null), [id,setId]=useState(''), [tab,setTab]=useState('investigate'), [history,setHistory]=useState<Result[]>([])
+  const [videoSource,setVideoSource]=useState('')
   const [videoResult,setVideoResult]=useState<VideoResult|null>(null)
+  const [videoResultSource,setVideoResultSource]=useState('')
   const [language,setLanguage]=useState("")
   const [error,setError]=useState(''), [busy,setBusy]=useState(false)
   useEffect(()=>{
@@ -69,7 +71,7 @@ function App() {
       {tab==='investigate'?<>
         <div className="hero"><span className="eyebrow"><Globe size={15}/> OPEN-SOURCE INVESTIGATION</span><h1>See the evidence.<br/><em>Question the claim.</em></h1><p>Investigate public claims through transparent source discovery, evidence comparison and clear uncertainty.</p></div>
         <div className="mode" aria-label="Input type">
-          {modes.map(({id,label,icon:Icon})=><button key={id} aria-pressed={mode===id} className={mode===id?'selected':''} onClick={()=>setMode(id)}><Icon size={18}/>{label}</button>)}
+          {modes.map(({id,label,icon:Icon})=><button key={id} aria-pressed={mode===id} className={mode===id?'selected':''} onClick={()=>{setVideoSource('');setMode(id)}}><Icon size={18}/>{label}</button>)}
         </div>
         {mode==='text'?<form className="panel" onSubmit={submit}>
           <h2>New investigation</h2><p className="sub">Start with a factual claim. Additional context helps narrow discovery.</p>
@@ -82,7 +84,7 @@ function App() {
           </div>
           <label>Candidate article URLs (optional · up to 2 HTTPS URLs)<textarea rows={2} value={urls} onChange={e=>setUrls(e.target.value)} maxLength={4096} placeholder="Paste manually discovered source URLs, one per line"/></label>
           <div className="action"><small>Search submits public claim terms to free providers. Avoid private details.</small><Button disabled={busy} type="submit">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} {busy?'Investigating…':'Investigate claim'}</Button></div>
-        </form>:mode==='url'?<UrlLab useText={review}/>:mode==='image'?<ImageLab useText={(value, ocrLanguage) => { setLanguage(ocrLanguage); review(value) }}/>:<VideoLab result={videoResult} onResult={setVideoResult} useText={review} openResearch={()=>navigate("lab")}/>}
+        </form>:mode==='url'?<UrlLab useText={review} uploadVideo={url=>{setVideoSource(url);setMode('video')}}/>:mode==='image'?<ImageLab useText={(value, ocrLanguage) => { setLanguage(ocrLanguage); review(value) }}/>:<VideoLab result={videoSource === videoResultSource ? videoResult : null} onResult={result=>{setVideoResult(result);setVideoResultSource(result ? videoSource : '')}} useText={value=>review(value,videoResultSource)} openResearch={()=>navigate("lab")}/>}
         {(r||busy)&&<div id="report" aria-live="polite">{r?<Report r={r}/>:<div className="panel"><LoaderCircle className="animate-spin"/> Starting secure investigation…</div>}</div>}
       </>:tab==='history'?<>
         <div className="hero"><span className="eyebrow"><History size={15}/> LOCAL ARCHIVE</span><h1>Investigation history</h1><p>Saved on this device in SQLite.</p></div>
@@ -98,7 +100,7 @@ function App() {
             <li>Frame extraction · {videoResult.metrics.frame_extraction_ms} ms</li>
             <li>Audio analysis · {videoResult.metrics.audio_analysis_ms} ms</li>
           </ul>
-          <VideoResults result={videoResult} useText={value=>{setTab('investigate');review(value)}}/>
+          <VideoResults result={videoResult} useText={value=>{setTab('investigate');review(value,videoResultSource)}}/>
         </section>}
         {history.length?<section className="panel"><h2>Latest investigation metrics</h2><p className="sub">{history[0].input.text}</p><ProviderChart providers={history[0].providers}/><p className="sub">No accuracy estimate is inferred from these timings.</p></section>:<div className="panel">Run an investigation to collect real provider timings.</div>}
       </>}

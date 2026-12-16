@@ -9,3 +9,11 @@ export async function apiJson<T>(path:string,init?:RequestInit):Promise<T>{
 export async function createText(request:CreateTextRequest){
   return apiJson<Accepted>('/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)})
 }
+
+export type LinkResult = {
+  kind: 'article' | 'youtube' | 'instagram'
+  access: 'article_text' | 'title' | 'link_only' | 'unavailable'
+  url: string
+  title: string | null
+  text: string | null
+}
